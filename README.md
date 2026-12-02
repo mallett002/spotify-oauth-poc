@@ -4,7 +4,7 @@ A small cli that implements OAuth 2.0 with Spotify
 
 ## How it works
 
-1. Starts a temporary local HTTP server.
+1. Starts a local HTTP server.
 2. Opens Spotify's authorization page in the browser.
 3. User logs in and grants permission.
 4. Spotify redirects to the local callback endpoint with an authorization code.
