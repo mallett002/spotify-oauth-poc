@@ -18,6 +18,9 @@ mod routers;
 
 #[tokio::main]
 async fn main() {
+    // prompt user to log in
+    // generate pkce values
+
     let app = Router::new().merge(routers::api_router());
 
     // run our app with hyper, listening globally on port 3000
