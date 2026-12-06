@@ -2,6 +2,8 @@
 
 A small cli that implements OAuth 2.0 with Spotify
 
+[Spotify documentation](https://developer.spotify.com/documentation/web-api/tutorials/code-pkce-flow)
+
 ## How it works
 
 1. Starts a local HTTP server.
