@@ -1,16 +1,20 @@
 use axum::Router;
+use crate::services::pkce_service:: {
+    Pkce,
+};
 
 mod routers;
+mod services;
 
 /*
 * module/file structure:
 *
 * crate {
+*   services {
+*       pkce_service
+*   }
 *   routers {
-*       test_router {
-*           fn root()
-*           fn update_root()
-*       }
+*       test_router 
 *   }
 * }
 *
@@ -19,6 +23,7 @@ mod routers;
 #[tokio::main]
 async fn main() {
     // generate pkce values
+    let pixie: Pkce = Pkce::build();
 
     let app = Router::new().merge(routers::api_router());
 
