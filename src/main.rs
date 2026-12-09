@@ -36,18 +36,13 @@ async fn main() {
     // Generate state value
     let oAuthState = OAuthState::build();
 
-    let server_handle = tokio::spawn(async {
-        let app = Router::new().merge(routers::api_router());
+    let app = Router::new().merge(routers::api_router());
 
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:8080").await.unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:8080").await.unwrap();
 
-        // start local temporary webserver
-        axum::serve(listener, app).await.unwrap();
-    });
-
-    let auth_handle = tokio::spawn(async {
-        authorize_user().await;
-    });
-
-    tokio::join!(server_handle, auth_handle);
+    // spin up local web server and use it when authorizing user concurrently
+    tokio::join!(
+        axum::serve(listener, app),
+        authorize_user(),
+    );
 }
