@@ -43,6 +43,6 @@ async fn main() {
     // spin up local web server and use it when authorizing user concurrently
     tokio::join!(
         axum::serve(listener, app),
-        authorize_user(),
+        authorize_user(&oAuthState.oauth_state_token, &pixie.challenge),
     );
 }

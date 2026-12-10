@@ -1,9 +1,11 @@
 use rand::distr::{Alphanumeric, SampleString};
 use reqwest::Response;
 use std::io::Error;
+use serde_url_params;
+use serde::{self, Serialize};
 
 pub struct OAuthState {
-    oauth_state_token: String,
+    pub oauth_state_token: String,
 }
 
 impl OAuthState {
@@ -19,24 +21,48 @@ impl OAuthState {
 //     id: u32,
 //     title: String,
 // }
-//
-// pub async fn authorize_user(client: &Client, url: &str) -> Result<ApiResponse, Error> {
-//     let response = client
-//         .get("https://accounts.spotify.com/authorize")
-//         .header("User-Agent", "my-rust-app") // Many APIs require a User-Agent
-//         .send()
-//         .await?
-//         .error_for_status()?; // Returns an Err on 4xx or 5xx status codes
-//
-//     let data = response.json::<ApiResponse>().await?;
-//
-//     println!("data: {}", data);
-//
-//     Ok(data)
+
+#[derive(Serialize)]
+struct AuthCodeParams {
+    client_id: String,
+    response_type: String,
+    redirect_uri: String,
+    state: String,
+    code_challenge_method: String,
+    code_challenge: String,
+}
+
+
+ //    response_type: "code",
+ //    redirect_uri: redirectUri,
+ //    state,
+ //    code_challenge_method: "S256",
+ //    code_challenge: await sha256Base64Url(verifier),
+ //  });
+ //  if (SCOPES) params.set("scope", SCOPES);
+    
+// const params =  {
+//   response_type: 'code',
+//   client_id: clientId,
+//   scope,
+//   code_challenge_method: 'S256',
+//   code_challenge: codeChallenge,
+//   redirect_uri: redirectUri,
 // }
 
-pub async fn authorize_user() -> Result<(), Error> {
-    webbrowser::open("https://accounts.spotify.com/authorize")
+pub async fn authorize_user(state: &str, code_challenge: &str) -> Result<(), Error> {
+    let request = AuthCodeParams {
+        client_id: String::from("TODO"),
+        response_type: String::from("code"),
+        redirect_uri: String::from("127.0.0.1:8080/callback"),
+        state: state.to_string(),
+        code_challenge_method: String::from("S256"),
+        code_challenge: code_challenge.to_string(),
+    };
+
+    let url_params = serde_url_params::to_string(&request).unwrap();
+
+    webbrowser::open(format!("https://accounts.spotify.com/authorize?{url_params}").as_str())
 }
 
 #[cfg(test)]
