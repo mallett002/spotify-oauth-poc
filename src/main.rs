@@ -13,6 +13,7 @@ use crate::services::{
 
 mod routers;
 mod services;
+mod root_handlers;
 
 /*
 * module/file structure:
