@@ -7,7 +7,7 @@ pub struct AuthCallback {
     state: String,
 }
 
-pub async fn callback_handler(params: Query<AuthCallback>) -> String {
+pub async fn callback_handler(Query(params): Query<AuthCallback>) -> String {
     let result = format!("Received code: {}\n, state: {}", params.code, params.state);
 
     println!("{result}");

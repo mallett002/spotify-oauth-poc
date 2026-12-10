@@ -18,12 +18,6 @@ impl OAuthState {
     }
 }
 
-// #[derive(Deserialize, Debug)]
-// struct ApiResponse {
-//     id: u32,
-//     title: String,
-// }
-
 #[derive(Serialize)]
 struct AuthCodeParams {
     client_id: String,
@@ -33,24 +27,6 @@ struct AuthCodeParams {
     code_challenge_method: String,
     code_challenge: String,
 }
-
-
- //    response_type: "code",
- //    redirect_uri: redirectUri,
- //    state,
- //    code_challenge_method: "S256",
- //    code_challenge: await sha256Base64Url(verifier),
- //  });
- //  if (SCOPES) params.set("scope", SCOPES);
-    
-// const params =  {
-//   response_type: 'code',
-//   client_id: clientId,
-//   scope,
-//   code_challenge_method: 'S256',
-//   code_challenge: codeChallenge,
-//   redirect_uri: redirectUri,
-// }
 
 pub async fn authorize_user(state: &str, code_challenge: &str) -> Result<(), Error> {
     let request = AuthCodeParams {
