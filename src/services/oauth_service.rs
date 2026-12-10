@@ -4,6 +4,8 @@ use std::io::Error;
 use serde_url_params;
 use serde::{self, Serialize};
 
+const CLIENT_ID: &str = "2c58119489634281a4bee00395e6ff7f";
+
 pub struct OAuthState {
     pub oauth_state_token: String,
 }
@@ -52,9 +54,9 @@ struct AuthCodeParams {
 
 pub async fn authorize_user(state: &str, code_challenge: &str) -> Result<(), Error> {
     let request = AuthCodeParams {
-        client_id: String::from("TODO"),
+        client_id: String::from(CLIENT_ID),
         response_type: String::from("code"),
-        redirect_uri: String::from("127.0.0.1:8080/callback"),
+        redirect_uri: String::from("http://127.0.0.1:8080/callback"),
         state: state.to_string(),
         code_challenge_method: String::from("S256"),
         code_challenge: code_challenge.to_string(),
