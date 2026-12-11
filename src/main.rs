@@ -1,23 +1,15 @@
+use crate::services::{
+    oauth_service::{OAuthState, authorize_user},
+    pkce_service::Pkce,
+};
+use axum::{Router, extract::State};
+use std::sync::Arc;
 use std::{thread, time::Duration};
 use webbrowser;
-use axum::{
-    extract::State,
-    Router,
-};
-use std::sync::Arc;
-use crate::services::{
-    pkce_service:: {
-        Pkce,
-    },
-    oauth_service:: {
-        OAuthState,
-        authorize_user,
-    }
-};
 
+mod root_handlers;
 mod routers;
 mod services;
-mod root_handlers;
 
 /*
 * module/file structure:
@@ -27,7 +19,7 @@ mod root_handlers;
 *       pkce_service
 *   }
 *   routers {
-*       test_router 
+*       test_router
 *   }
 * }
 *
@@ -49,16 +41,15 @@ async fn main() {
     let state_token = oauth_state.oauth_state_token.clone();
     let challenge = pixie.challenge.clone();
 
-    let app_state = Arc::new(AppState {
-        pixie,
-        oauth_state,
-    });
+    let app_state = Arc::new(AppState { pixie, oauth_state });
 
     let app = Router::new()
         .merge(routers::api_router())
         .with_state(app_state);
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:8080").await.unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:8080")
+        .await
+        .unwrap();
 
     // spin up local web server and use it when authorizing user concurrently
     tokio::join!(

@@ -1,10 +1,7 @@
-use axum::{
-    Router,
-    routing::{get},
-};
-use std::sync::Arc;
-use crate::root_handlers;
 use crate::AppState;
+use crate::root_handlers;
+use axum::{Router, routing::get};
+use std::sync::Arc;
 
 mod test_router;
 

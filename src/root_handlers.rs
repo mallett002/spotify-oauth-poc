@@ -1,5 +1,4 @@
-use axum::extract::Query;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use serde::Deserialize;
 use std::sync::Arc;
 

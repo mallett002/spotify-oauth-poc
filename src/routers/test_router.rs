@@ -1,9 +1,9 @@
-use std::sync::Arc;
+use crate::AppState;
 use axum::{
     Router,
     routing::{get, put},
 };
-use crate::AppState;
+use std::sync::Arc;
 
 mod handlers;
 
@@ -12,4 +12,3 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/check", get(handlers::test)) // GET /test/check
         .route("/check", put(handlers::update_test)) // PUT /test/check
 }
-
