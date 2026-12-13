@@ -20,6 +20,14 @@ impl OAuthState {
     }
 }
 
+pub struct OAuthTokenSet {
+    access_token: String,
+    token_type: String,
+    scope: String,
+    expires_in:	u32,
+    refresh_token: String,
+}
+
 #[derive(Serialize)]
 struct AuthCodeParams {
     client_id: String,
@@ -43,6 +51,10 @@ pub async fn authorize_user(state: &str, code_challenge: &str) -> Result<(), Err
     let url_params = serde_url_params::to_string(&request).unwrap();
 
     webbrowser::open(format!("https://accounts.spotify.com/authorize?{url_params}").as_str())
+}
+
+pub async fn exchange_code_for_tokens() {
+
 }
 
 #[cfg(test)]

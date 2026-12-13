@@ -7,7 +7,10 @@ use serde::Deserialize;
 use serde_json::json;
 use std::sync::Arc;
 
-use crate::{AppState, services::oauth_service::OAuthState};
+use crate::{
+    AppState,
+    services::oauth_service::{ OAuthState, OAuthTokenSet, exchange_code_for_tokens },
+};
 
 #[derive(Deserialize)]
 pub struct AuthCallback {
@@ -26,9 +29,15 @@ pub async fn callback_handler(
         ));
     }
 
-    // TODO: Instead of storing code in app_state, just immediately call to exchange it
-    // Get response back and store tokens in app state
-    state.clone().add_code(&params.code);
+    // state.clone().add_code(&params.code);
 
-    Ok(String::from("Ok: State code matches"))
+    // Ok(String::from("Ok: State code matches"))
+
+    // TODO: 
+    // get code
+    // call POST https://accounts.spotify.com/api/token - code and verifier
+    // save to AppState
+    let token_set: OAuthTokenSet = exchange_code_for_tokens().await.unwrap();
+
+    Ok(String::from("Successfully logged in"))
 }
