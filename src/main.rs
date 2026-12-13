@@ -30,7 +30,6 @@ struct AppState {
 
 impl AppState {
     fn add_code(&self, c: &str) {
-        // question: why don't I need &mut self?
         self.oauth_state.lock().unwrap().oauth_code = Some(c.to_string());
     }
 }
