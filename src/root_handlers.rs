@@ -26,6 +26,8 @@ pub async fn callback_handler(
         ));
     }
 
+    // TODO: Instead of storing code in app_state, just immediately call to exchange it
+    // Get response back and store tokens in app state
     state.clone().add_code(&params.code);
 
     Ok(String::from("Ok: State code matches"))
