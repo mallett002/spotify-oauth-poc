@@ -13,8 +13,10 @@ mod services;
 * module/file structure:
 *
 * crate {
+*   root_handlers
 *   services {
 *       pkce_service
+*       oauth_service
 *   }
 *   routers {
 *       test_router
