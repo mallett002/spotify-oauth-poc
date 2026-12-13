@@ -2,10 +2,8 @@ use crate::services::{
     oauth_service::{OAuthState, authorize_user},
     pkce_service::Pkce,
 };
-use axum::{Router, extract::State};
-use std::sync::Arc;
-use std::{thread, time::Duration};
-use webbrowser;
+use axum::Router;
+use std::sync::{Arc, Mutex};
 
 mod root_handlers;
 mod routers;
@@ -27,7 +25,14 @@ mod services;
 
 struct AppState {
     pixie: Pkce,
-    oauth_state: OAuthState,
+    oauth_state: Mutex<OAuthState>,
+}
+
+impl AppState {
+    fn add_code(&self, c: &str) {
+        // question: why don't I need &mut self?
+        self.oauth_state.lock().unwrap().oauth_code = Some(c.to_string());
+    }
 }
 
 #[tokio::main]
@@ -41,7 +46,10 @@ async fn main() {
     let state_token = oauth_state.oauth_state_token.clone();
     let challenge = pixie.challenge.clone();
 
-    let app_state = Arc::new(AppState { pixie, oauth_state });
+    let app_state = Arc::new(AppState {
+        pixie,
+        oauth_state: Mutex::new(oauth_state),
+    });
 
     let app = Router::new()
         .merge(routers::api_router())

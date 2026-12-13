@@ -1,8 +1,13 @@
-use axum::extract::{Query, State};
+use axum::{
+    Json,
+    extract::{Query, State},
+    http::StatusCode,
+};
 use serde::Deserialize;
+use serde_json::json;
 use std::sync::Arc;
 
-use crate::AppState;
+use crate::{AppState, services::oauth_service::OAuthState};
 
 #[derive(Deserialize)]
 pub struct AuthCallback {
@@ -13,15 +18,15 @@ pub struct AuthCallback {
 pub async fn callback_handler(
     State(state): State<Arc<AppState>>,
     Query(params): Query<AuthCallback>,
-) -> String {
-    let result = format!("Received code: {}\n, state: {}", params.code, params.state);
-
-    println!("{result}");
-
-    if state.oauth_state.oauth_state_token != params.state {
-        // throw bad request or something, probably don't panic
-        panic!("state does not match!");
+) -> Result<String, (StatusCode, Json<serde_json::Value>)> {
+    if state.oauth_state.lock().unwrap().oauth_state_token != params.state {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(json!({ "error": "state token does not match!" })),
+        ));
     }
 
-    result
+    state.clone().add_code(&params.code);
+
+    Ok(String::from("Ok: State code matches"))
 }
