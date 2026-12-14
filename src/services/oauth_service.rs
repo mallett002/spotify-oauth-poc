@@ -1,10 +1,11 @@
 use rand::distr::{Alphanumeric, SampleString};
-use reqwest::Response;
-use serde::{self, Serialize};
+use reqwest::{RequestBuilder, Response};
+use serde::{self, Serialize, Deserialize};
 use serde_url_params;
 use std::io::Error;
 
-const CLIENT_ID: &str = "2c58119489634281a4bee00395e6ff7f";
+const CLIENT_ID: &'static str = "2c58119489634281a4bee00395e6ff7f";
+const REDIRECT_URI: &'static str = "http://127.0.0.1:8080/callback";
 
 pub struct OAuthState {
     pub oauth_state_token: String,
@@ -20,11 +21,12 @@ impl OAuthState {
     }
 }
 
+#[derive(Deserialize, Debug)]
 pub struct OAuthTokenSet {
     access_token: String,
     token_type: String,
     scope: String,
-    expires_in:	u32,
+    expires_in: u32,
     refresh_token: String,
 }
 
@@ -32,8 +34,9 @@ pub struct OAuthTokenSet {
 struct AuthCodeParams {
     client_id: String,
     response_type: String,
-    redirect_uri: String,
+    redirect_uri: &'static str,
     state: String,
+    scope: String,
     code_challenge_method: String,
     code_challenge: String,
 }
@@ -42,7 +45,8 @@ pub async fn authorize_user(state: &str, code_challenge: &str) -> Result<(), Err
     let request = AuthCodeParams {
         client_id: String::from(CLIENT_ID),
         response_type: String::from("code"),
-        redirect_uri: String::from("http://127.0.0.1:8080/callback"),
+        redirect_uri: REDIRECT_URI,
+        scope: String::from("user-read-private user-read-email"),
         state: state.to_string(),
         code_challenge_method: String::from("S256"),
         code_challenge: code_challenge.to_string(),
@@ -53,8 +57,33 @@ pub async fn authorize_user(state: &str, code_challenge: &str) -> Result<(), Err
     webbrowser::open(format!("https://accounts.spotify.com/authorize?{url_params}").as_str())
 }
 
-pub async fn exchange_code_for_tokens() {
+pub async fn exchange_code_for_tokens(code: String, verifier: &str) -> Result<OAuthTokenSet, reqwest::Error> {
+    let client = reqwest::Client::new();
 
+    let response = client
+        .post("https://accounts.spotify.com/api/token")
+        .form(&[
+            ("grant_type", "authorization_code"),
+            ("code", &code),
+            ("redirect_uri", REDIRECT_URI),
+            ("client_id", CLIENT_ID),
+            ("code_verifier", &verifier),
+        ])
+        .send()
+        .await?;
+
+    let status = response.status();
+    let body = response.text().await?;
+
+    if !status.is_success() {
+        eprintln!("error calling api to get tokens");
+
+        panic!("panicking...");
+    }
+
+    let tokens: OAuthTokenSet = serde_json::from_str(&body).unwrap();
+
+    Ok(tokens)
 }
 
 #[cfg(test)]

@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use crate::{
     AppState,
-    services::oauth_service::{ OAuthState, OAuthTokenSet, exchange_code_for_tokens },
+    services::oauth_service::{OAuthState, OAuthTokenSet, exchange_code_for_tokens},
 };
 
 #[derive(Deserialize)]
@@ -22,6 +22,8 @@ pub async fn callback_handler(
     State(state): State<Arc<AppState>>,
     Query(params): Query<AuthCallback>,
 ) -> Result<String, (StatusCode, Json<serde_json::Value>)> {
+    println!("/callback called!!!!!!!!!!!!!!");
+
     if state.oauth_state.lock().unwrap().oauth_state_token != params.state {
         return Err((
             StatusCode::BAD_REQUEST,
@@ -29,15 +31,20 @@ pub async fn callback_handler(
         ));
     }
 
-    // state.clone().add_code(&params.code);
+    let token_set: OAuthTokenSet = match exchange_code_for_tokens(params.code, &state.pixie.verifier).await {
+        Ok(tokens) => tokens,
+        Err(e) => {
+            eprintln!("token exchange failed: {}", e);
 
-    // Ok(String::from("Ok: State code matches"))
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": "error fetching tokens"})),
+            ));
+        },
+    };
 
-    // TODO: 
-    // get code
-    // call POST https://accounts.spotify.com/api/token - code and verifier
-    // save to AppState
-    let token_set: OAuthTokenSet = exchange_code_for_tokens().await.unwrap();
+    // TODO: add tokens to app state
+    println!("{:?}", token_set);
 
     Ok(String::from("Successfully logged in"))
 }
