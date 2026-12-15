@@ -54,15 +54,19 @@ async fn main() {
 
     let app = Router::new()
         .merge(routers::api_router())
-        .with_state(app_state);
+        .with_state(Arc::clone(&app_state));
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:8080")
         .await
         .unwrap();
 
     // spin up local web server and use it when authorizing user concurrently
-    tokio::join!(
+    let handle = tokio::join!(
         axum::serve(listener, app),
         authorize_user(&state_token, &challenge),
     );
+
+    let the_state = Arc::clone(&app_state);
+
+    println!("token: {}", the_state.oauth_state.lock().unwrap().session.as_ref().unwrap().access_token);
 }

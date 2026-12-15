@@ -22,8 +22,7 @@ pub async fn callback_handler(
     State(state): State<Arc<AppState>>,
     Query(params): Query<AuthCallback>,
 ) -> Result<String, (StatusCode, Json<serde_json::Value>)> {
-    println!("/callback called!!!!!!!!!!!!!!");
-
+    // 1. if state doesn't match, abort
     if state.oauth_state.lock().unwrap().oauth_state_token != params.state {
         return Err((
             StatusCode::BAD_REQUEST,
@@ -31,6 +30,7 @@ pub async fn callback_handler(
         ));
     }
 
+    // 2. exchange code for tokens
     let token_set: OAuthTokenSet = match exchange_code_for_tokens(params.code, &state.pixie.verifier).await {
         Ok(tokens) => tokens,
         Err(e) => {
@@ -43,8 +43,8 @@ pub async fn callback_handler(
         },
     };
 
-    // TODO: add tokens to app state
-    println!("{:?}", token_set);
+    // 3. store tokens in state
+    state.oauth_state.lock().unwrap().session = Some(token_set);
 
     Ok(String::from("Successfully logged in"))
 }
