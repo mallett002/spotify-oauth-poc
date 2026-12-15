@@ -44,7 +44,13 @@ pub async fn callback_handler(
     };
 
     // 3. store tokens in state
-    state.oauth_state.lock().unwrap().session = Some(token_set);
+    {
+        let mut guard = state.oauth_state.lock().unwrap();
+        guard.session = Some(token_set);
+    }
+
+    // 4. signal shutdown of server
+    let _ = state.shutdown_tx.send(()).await;
 
     Ok(String::from("Successfully logged in"))
 }
