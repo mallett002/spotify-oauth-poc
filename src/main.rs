@@ -40,6 +40,9 @@ impl AppState {
     }
 }
 
+// TODO: Working on extracting all login details to the user service login
+// should populate app state oauth state session (thinking session should be on the app state itself)
+
 #[tokio::main]
 async fn main() {
     log_in().await;
