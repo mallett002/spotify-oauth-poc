@@ -7,7 +7,10 @@ use serde::Deserialize;
 use serde_json::json;
 use std::sync::Arc;
 
-use crate::{AppState, services::oauth_service::OAuthState};
+use crate::{
+    AppState,
+    services::oauth_service::{OAuthState, OAuthTokenSet, exchange_code_for_tokens},
+};
 
 #[derive(Deserialize)]
 pub struct AuthCallback {
@@ -19,6 +22,8 @@ pub async fn callback_handler(
     State(state): State<Arc<AppState>>,
     Query(params): Query<AuthCallback>,
 ) -> Result<String, (StatusCode, Json<serde_json::Value>)> {
+    println!("/callback called!!!!!!!!!!!!!!");
+
     if state.oauth_state.lock().unwrap().oauth_state_token != params.state {
         return Err((
             StatusCode::BAD_REQUEST,
@@ -26,9 +31,20 @@ pub async fn callback_handler(
         ));
     }
 
-    // TODO: Instead of storing code in app_state, just immediately call to exchange it
-    // Get response back and store tokens in app state
-    state.clone().add_code(&params.code);
+    let token_set: OAuthTokenSet = match exchange_code_for_tokens(params.code, &state.pixie.verifier).await {
+        Ok(tokens) => tokens,
+        Err(e) => {
+            eprintln!("token exchange failed: {}", e);
 
-    Ok(String::from("Ok: State code matches"))
+            return Err((
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": "error fetching tokens"})),
+            ));
+        },
+    };
+
+    // TODO: add tokens to app state
+    println!("{:?}", token_set);
+
+    Ok(String::from("Successfully logged in"))
 }
