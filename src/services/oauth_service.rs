@@ -10,6 +10,7 @@ const REDIRECT_URI: &'static str = "http://127.0.0.1:8080/callback";
 pub struct OAuthState {
     pub oauth_state_token: String,
     pub oauth_code: Option<String>,
+    pub session: Option<OAuthTokenSet>,
 }
 
 impl OAuthState {
@@ -17,17 +18,18 @@ impl OAuthState {
         OAuthState {
             oauth_state_token: Alphanumeric.sample_string(&mut rand::rng(), 128),
             oauth_code: None,
+            session: None,
         }
     }
 }
 
 #[derive(Deserialize, Debug)]
 pub struct OAuthTokenSet {
-    access_token: String,
-    token_type: String,
-    scope: String,
-    expires_in: u32,
-    refresh_token: String,
+    pub access_token: String,
+    pub token_type: String,
+    pub scope: String,
+    pub expires_in: u32,
+    pub refresh_token: String,
 }
 
 #[derive(Serialize)]
