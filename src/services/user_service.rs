@@ -1,75 +1,72 @@
-use tokio::sync::mpsc;
+use serde::Deserialize;
+use thiserror::Error;
 
 use crate::{
     AppState, routers,
     services::{
-        oauth_service::{OAuthState, OAuthTokenSet, authorize_user},
-        pkce_service::Pkce,
+        oauth_service::authorize_user,
     },
 };
 
 use axum::Router;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc};
 
-pub struct LogInError {
-    message: String,
+#[derive(Debug, Error)]
+pub enum LogInError {
+    #[error("OAuth request failed: {0}")]
+    Io(#[from] std::io::Error),
+
+    #[error("login task failed: {0}")]
+    Task(#[from] tokio::task::JoinError),
+
+    #[error("{0}")]
+    Other(String),
 }
 
-pub async fn log_in() -> Result<(), LogInError> {
-    // generate pkce values
-    let pixie: Pkce = Pkce::build();
+#[derive(Deserialize, Debug)]
+pub struct Session {
+    pub access_token: String,
+    pub token_type: String,
+    pub scope: String,
+    pub expires_in: u32,
+    pub refresh_token: String,
+}
 
-    // Generate state value
-    let oauth_state = OAuthState::build();
-
-    let state_token = oauth_state.oauth_state_token.clone();
-    let challenge = pixie.challenge.clone();
-
-    // Create channel for signaling shutdown of server
-    let (shutdown_tx, mut shutdown_rx) = mpsc::channel(1);
-
-    // setup server
-    let app_state = Arc::new(AppState {
-        pixie,
-        oauth_state: Mutex::new(oauth_state),
-        shutdown_tx,
-    });
+pub async fn log_in(app_state: Arc<AppState>) -> Result<(), LogInError> {
+    let state_token = app_state.oauth_state.lock().await.oauth_state_token.clone();
+    let challenge = app_state.pixie.challenge.clone();
 
     let app = Router::new()
         .merge(routers::api_router())
         .with_state(Arc::clone(&app_state));
 
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:8080")
-        .await
-        .unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:8080").await?;
 
     // authorize user through browser - if fails, signal shutdown for server
     let shutdown_tx_for_browser = app_state.shutdown_tx.clone();
 
     let browser_task = tokio::spawn(async move {
-        if let Err(e) = authorize_user(&state_token, &challenge).await {
-            let msg = format!("browser open failed: {e}");
-
-            eprintln!("{msg}");
-            let _ = shutdown_tx_for_browser.send(()).await;
-            
-            return Err(LogInError {message: msg});
+        match authorize_user(&state_token, &challenge).await {
+            Ok(()) => Ok(()),
+            Err(e) => {
+                eprintln!("browser open failed: {e}");
+                let _ = shutdown_tx_for_browser.send(()).await;
+                Err(LogInError::Io(e))
+            }
         }
-
-        Ok(())
     });
 
     // spin up local web server and use it when authorizing user concurrently
     axum::serve(listener, app)
         .with_graceful_shutdown(async move {
-            shutdown_rx.recv().await;
+            app_state.shutdown_rx.lock().await.recv().await;
         })
         .await
         .unwrap();
 
     match browser_task.await {
         Ok(result) => result?,
-        Err(e) => return Err(LogInError { message: format!("browswer task failed: {e}") }),
+        Err(e) => return Err(LogInError::Task(e)),
     }
 
     Ok(())

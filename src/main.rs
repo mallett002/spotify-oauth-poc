@@ -1,11 +1,11 @@
+use std::{panic, sync::Arc};
+use tokio::sync::{Mutex, mpsc};
+
 use crate::services::{
-    oauth_service::{OAuthState, authorize_user},
+    oauth_service::OAuthState,
     pkce_service::Pkce,
-    user_service::log_in,
+    user_service::{Session, log_in},
 };
-// use axum::Router;
-use std::sync::{Arc, Mutex};
-use tokio::sync::mpsc;
 
 mod root_handlers;
 mod routers;
@@ -32,20 +32,37 @@ struct AppState {
     pixie: Pkce,
     oauth_state: Mutex<OAuthState>,
     shutdown_tx: mpsc::Sender<()>,
+    shutdown_rx: Mutex<mpsc::Receiver<()>>,
+    session: Mutex<Option<Session>>,
 }
 
 impl AppState {
-    fn add_code(&self, c: &str) {
-        self.oauth_state.lock().unwrap().oauth_code = Some(c.to_string());
+    pub fn build() -> Self {
+        let pixie: Pkce = Pkce::build();
+        let (shutdown_tx, shutdown_rx) = mpsc::channel(1);
+
+        AppState {
+            pixie,
+            oauth_state: Mutex::new(OAuthState::build()),
+            shutdown_tx,
+            shutdown_rx: Mutex::new(shutdown_rx),
+            session: Mutex::new(None),
+        }
+    }
+
+    async fn add_code(&self, c: &str) {
+        self.oauth_state.lock().await.oauth_code = Some(c.to_string());
     }
 }
 
-// TODO: Working on extracting all login details to the user service login
-// should populate app state oauth state session (thinking session should be on the app state itself)
-
 #[tokio::main]
-async fn main() {
-    log_in().await;
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // setup top-level app state
+    let app_state = Arc::new(AppState::build());
 
+    log_in(Arc::clone(&app_state)).await?;
 
+    println!("Session: {:?}", app_state.session.lock().await);
+
+    Ok(())
 }

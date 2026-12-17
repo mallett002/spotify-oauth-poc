@@ -9,7 +9,10 @@ use std::sync::Arc;
 
 use crate::{
     AppState,
-    services::oauth_service::{OAuthState, OAuthTokenSet, exchange_code_for_tokens},
+    services::{
+        oauth_service::{exchange_code_for_tokens},
+        user_service::Session
+    }
 };
 
 #[derive(Deserialize)]
@@ -23,7 +26,7 @@ pub async fn callback_handler(
     Query(params): Query<AuthCallback>,
 ) -> Result<String, (StatusCode, Json<serde_json::Value>)> {
     // 1. if state doesn't match, abort
-    if state.oauth_state.lock().unwrap().oauth_state_token != params.state {
+    if state.oauth_state.lock().await.oauth_state_token != params.state {
         return Err((
             StatusCode::BAD_REQUEST,
             Json(json!({ "error": "state token does not match!" })),
@@ -31,7 +34,7 @@ pub async fn callback_handler(
     }
 
     // 2. exchange code for tokens
-    let token_set: OAuthTokenSet = match exchange_code_for_tokens(params.code, &state.pixie.verifier).await {
+    let token_set: Session = match exchange_code_for_tokens(params.code, &state.pixie.verifier).await {
         Ok(tokens) => tokens,
         Err(e) => {
             eprintln!("token exchange failed: {}", e);
@@ -44,10 +47,7 @@ pub async fn callback_handler(
     };
 
     // 3. store tokens in state
-    {
-        let mut guard = state.oauth_state.lock().unwrap();
-        guard.session = Some(token_set);
-    }
+    *state.session.lock().await = Some(token_set);
 
     // 4. signal shutdown of server
     let _ = state.shutdown_tx.send(()).await;

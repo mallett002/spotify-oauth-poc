@@ -1388,6 +1388,7 @@ dependencies = [
  "serde_json",
  "serde_url_params",
  "sha2",
+ "thiserror",
  "tokio",
  "webbrowser",
 ]
