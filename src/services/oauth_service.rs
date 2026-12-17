@@ -9,18 +9,20 @@ use crate::services::user_service::{Session};
 const CLIENT_ID: &'static str = "2c58119489634281a4bee00395e6ff7f";
 const REDIRECT_URI: &'static str = "http://127.0.0.1:8080/callback";
 
-pub struct OAuthState {
-    pub oauth_state_token: String,
-    pub oauth_code: Option<String>,
-}
+// pub struct OAuthState {
+//     pub oauth_state_token: String,
+// }
+//
+// impl OAuthState {
+//     pub fn build() -> Self {
+//         OAuthState {
+//             oauth_state_token: Alphanumeric.sample_string(&mut rand::rng(), 128),
+//         }
+//     }
+// }
 
-impl OAuthState {
-    pub fn build() -> Self {
-        OAuthState {
-            oauth_state_token: Alphanumeric.sample_string(&mut rand::rng(), 128),
-            oauth_code: None,
-        }
-    }
+pub fn build_state_token() -> Option<String> {
+    Some(Alphanumeric.sample_string(&mut rand::rng(), 128))
 }
 
 #[derive(Serialize)]

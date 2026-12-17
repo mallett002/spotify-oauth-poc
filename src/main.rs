@@ -1,8 +1,8 @@
-use std::{panic, sync::Arc};
+use std::sync::Arc;
 use tokio::sync::{Mutex, mpsc};
 
 use crate::services::{
-    oauth_service::OAuthState,
+    oauth_service::build_state_token,
     pkce_service::Pkce,
     user_service::{Session, log_in},
 };
@@ -30,7 +30,7 @@ mod services;
 
 struct AppState {
     pixie: Pkce,
-    oauth_state: Mutex<OAuthState>,
+    oauth_state_token: Option<String>,
     shutdown_tx: mpsc::Sender<()>,
     shutdown_rx: Mutex<mpsc::Receiver<()>>,
     session: Mutex<Option<Session>>,
@@ -43,18 +43,15 @@ impl AppState {
 
         AppState {
             pixie,
-            oauth_state: Mutex::new(OAuthState::build()),
+            oauth_state_token: build_state_token(),
             shutdown_tx,
             shutdown_rx: Mutex::new(shutdown_rx),
             session: Mutex::new(None),
         }
     }
-
-    async fn add_code(&self, c: &str) {
-        self.oauth_state.lock().await.oauth_code = Some(c.to_string());
-    }
 }
 
+// WIP: removing OAuthState and just having oauth_state_token at root of app state
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // setup top-level app state
@@ -63,6 +60,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     log_in(Arc::clone(&app_state)).await?;
 
     println!("Session: {:?}", app_state.session.lock().await);
+
+    // TODO: trying to remove (with take()) the state token from app_state (for one-time use)
+    println!("State: {:?}", app_state.oauth_state_token.as_ref().unwrap());
 
     Ok(())
 }
