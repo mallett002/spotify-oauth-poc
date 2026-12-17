@@ -51,9 +51,7 @@ pub async fn authorize_user(state: &str, code_challenge: &str) -> Result<(), Err
 }
 
 pub async fn exchange_code_for_tokens(code: String, verifier: &str) -> Result<Session, reqwest::Error> {
-    let client = reqwest::Client::new();
-
-    let response = client
+    reqwest::Client::new()
         .post("https://accounts.spotify.com/api/token")
         .form(&[
             ("grant_type", "authorization_code"),
@@ -63,21 +61,10 @@ pub async fn exchange_code_for_tokens(code: String, verifier: &str) -> Result<Se
             ("code_verifier", &verifier),
         ])
         .send()
-        .await?;
-
-    let status = response.status();
-    let body = response.text().await?;
-
-    if !status.is_success() {
-        eprintln!("error calling api to get tokens");
-
-        panic!("panicking...");
-    }
-
-    // TODO: use response.json::<Session>() instead
-    let tokens: Session = serde_json::from_str(&body).unwrap();
-
-    Ok(tokens)
+        .await?
+        .error_for_status()?
+        .json::<Session>()
+        .await
 }
 
 #[cfg(test)]
