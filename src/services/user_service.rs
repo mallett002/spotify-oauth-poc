@@ -70,12 +70,4 @@ pub async fn log_in(app_state: Arc<AppState>) -> Result<(), LogInError> {
     }
 
     Ok(())
-
-    // // get token for use
-    // let token = {
-    //     let guard = app_state.oauth_state.lock().unwrap();
-    //     guard.session.as_ref().map(|s| s.access_token.clone())
-    // };
-    //
-    // println!("access_token: {:?}", token.unwrap());
 }
