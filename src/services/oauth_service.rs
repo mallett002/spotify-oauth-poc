@@ -4,13 +4,14 @@ use serde::{self, Serialize, Deserialize};
 use serde_url_params;
 use std::io::Error;
 
+use crate::services::user_service::{Session};
+
 const CLIENT_ID: &'static str = "2c58119489634281a4bee00395e6ff7f";
 const REDIRECT_URI: &'static str = "http://127.0.0.1:8080/callback";
 
 pub struct OAuthState {
     pub oauth_state_token: String,
     pub oauth_code: Option<String>,
-    pub session: Option<OAuthTokenSet>,
 }
 
 impl OAuthState {
@@ -18,18 +19,8 @@ impl OAuthState {
         OAuthState {
             oauth_state_token: Alphanumeric.sample_string(&mut rand::rng(), 128),
             oauth_code: None,
-            session: None,
         }
     }
-}
-
-#[derive(Deserialize, Debug)]
-pub struct OAuthTokenSet {
-    pub access_token: String,
-    pub token_type: String,
-    pub scope: String,
-    pub expires_in: u32,
-    pub refresh_token: String,
 }
 
 #[derive(Serialize)]
@@ -59,10 +50,8 @@ pub async fn authorize_user(state: &str, code_challenge: &str) -> Result<(), Err
     webbrowser::open(format!("https://accounts.spotify.com/authorize?{url_params}").as_str())
 }
 
-pub async fn exchange_code_for_tokens(code: String, verifier: &str) -> Result<OAuthTokenSet, reqwest::Error> {
-    let client = reqwest::Client::new();
-
-    let response = client
+pub async fn exchange_code_for_tokens(code: String, verifier: &str) -> Result<Session, reqwest::Error> {
+    reqwest::Client::new()
         .post("https://accounts.spotify.com/api/token")
         .form(&[
             ("grant_type", "authorization_code"),
@@ -72,20 +61,10 @@ pub async fn exchange_code_for_tokens(code: String, verifier: &str) -> Result<OA
             ("code_verifier", &verifier),
         ])
         .send()
-        .await?;
-
-    let status = response.status();
-    let body = response.text().await?;
-
-    if !status.is_success() {
-        eprintln!("error calling api to get tokens");
-
-        panic!("panicking...");
-    }
-
-    let tokens: OAuthTokenSet = serde_json::from_str(&body).unwrap();
-
-    Ok(tokens)
+        .await?
+        .error_for_status()?
+        .json::<Session>()
+        .await
 }
 
 #[cfg(test)]
