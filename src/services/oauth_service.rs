@@ -1,26 +1,15 @@
 use rand::distr::{Alphanumeric, SampleString};
-use reqwest::{RequestBuilder, Response};
-use serde::{self, Serialize, Deserialize};
+use serde::{self, Serialize};
 use serde_url_params;
 use std::io::Error;
 
-use crate::services::user_service::{Session};
+use crate::services::user_service::Session;
 
 const CLIENT_ID: &'static str = "2c58119489634281a4bee00395e6ff7f";
 const REDIRECT_URI: &'static str = "http://127.0.0.1:8080/callback";
 
-pub struct OAuthState {
-    pub oauth_state_token: String,
-    pub oauth_code: Option<String>,
-}
-
-impl OAuthState {
-    pub fn build() -> Self {
-        OAuthState {
-            oauth_state_token: Alphanumeric.sample_string(&mut rand::rng(), 128),
-            oauth_code: None,
-        }
-    }
+pub fn build_state_token() -> String {
+    Alphanumeric.sample_string(&mut rand::rng(), 128)
 }
 
 #[derive(Serialize)]
@@ -50,7 +39,10 @@ pub async fn authorize_user(state: &str, code_challenge: &str) -> Result<(), Err
     webbrowser::open(format!("https://accounts.spotify.com/authorize?{url_params}").as_str())
 }
 
-pub async fn exchange_code_for_tokens(code: String, verifier: &str) -> Result<Session, reqwest::Error> {
+pub async fn exchange_code_for_tokens(
+    code: String,
+    verifier: &str,
+) -> Result<Session, reqwest::Error> {
     reqwest::Client::new()
         .post("https://accounts.spotify.com/api/token")
         .form(&[
@@ -73,8 +65,8 @@ mod tests {
 
     #[test]
     fn build_should_build_oauth_state_with_new_state_token() {
-        let state = OAuthState::build();
+        let state_token = build_state_token();
 
-        assert_eq!(state.oauth_state_token.len(), 128);
+        assert_eq!(state_token.len(), 128);
     }
 }

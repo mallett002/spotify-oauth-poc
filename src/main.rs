@@ -1,8 +1,8 @@
-use std::{panic, sync::Arc};
+use std::sync::Arc;
 use tokio::sync::{Mutex, mpsc};
 
 use crate::services::{
-    oauth_service::OAuthState,
+    oauth_service::build_state_token,
     pkce_service::Pkce,
     user_service::{Session, log_in},
 };
@@ -30,7 +30,7 @@ mod services;
 
 struct AppState {
     pixie: Pkce,
-    oauth_state: Mutex<OAuthState>,
+    oauth_state_token: Mutex<Option<String>>,
     shutdown_tx: mpsc::Sender<()>,
     shutdown_rx: Mutex<mpsc::Receiver<()>>,
     session: Mutex<Option<Session>>,
@@ -43,21 +43,16 @@ impl AppState {
 
         AppState {
             pixie,
-            oauth_state: Mutex::new(OAuthState::build()),
+            oauth_state_token: Mutex::new(Some(build_state_token())),
             shutdown_tx,
             shutdown_rx: Mutex::new(shutdown_rx),
             session: Mutex::new(None),
         }
     }
-
-    async fn add_code(&self, c: &str) {
-        self.oauth_state.lock().await.oauth_code = Some(c.to_string());
-    }
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // setup top-level app state
     let app_state = Arc::new(AppState::build());
 
     log_in(Arc::clone(&app_state)).await?;

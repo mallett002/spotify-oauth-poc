@@ -18,9 +18,6 @@ pub enum LogInError {
 
     #[error("login task failed: {0}")]
     Task(#[from] tokio::task::JoinError),
-
-    #[error("{0}")]
-    Other(String),
 }
 
 #[derive(Deserialize, Debug)]
@@ -33,7 +30,7 @@ pub struct Session {
 }
 
 pub async fn log_in(app_state: Arc<AppState>) -> Result<(), LogInError> {
-    let state_token = app_state.oauth_state.lock().await.oauth_state_token.clone();
+    let state_token = app_state.oauth_state_token.lock().await.clone().unwrap();
     let challenge = app_state.pixie.challenge.clone();
 
     let app = Router::new()
