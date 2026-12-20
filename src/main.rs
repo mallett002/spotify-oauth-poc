@@ -53,14 +53,11 @@ impl AppState {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    // setup top-level app state
     let app_state = Arc::new(AppState::build());
 
     log_in(Arc::clone(&app_state)).await?;
 
     println!("Session: {:?}", app_state.session.lock().await);
-
-    println!("State: {:?}", app_state.oauth_state_token.lock().await);
 
     Ok(())
 }
