@@ -27,7 +27,7 @@ pub async fn callback_handler(
         .oauth_state_token
         .lock()
         .await
-        .take()
+        .take() // replaces oauth_state_token with None for one-time use
         .unwrap_or(String::from(""))
         != params.state
     {
