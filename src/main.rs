@@ -51,7 +51,6 @@ impl AppState {
     }
 }
 
-// WIP: removing OAuthState and just having oauth_state_token at root of app state
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // setup top-level app state
