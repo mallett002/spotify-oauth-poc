@@ -53,7 +53,7 @@ impl AppState {
 
 // TODO:
 // - build out cli: logs user in. prompts user which operation to perform (eg. get profile, playlist etc)
-// - use thiserror for oauth_service
+// - unit tests
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
