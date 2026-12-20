@@ -30,7 +30,7 @@ mod services;
 
 struct AppState {
     pixie: Pkce,
-    oauth_state_token: Option<String>,
+    oauth_state_token: Mutex<Option<String>>,
     shutdown_tx: mpsc::Sender<()>,
     shutdown_rx: Mutex<mpsc::Receiver<()>>,
     session: Mutex<Option<Session>>,
@@ -43,7 +43,7 @@ impl AppState {
 
         AppState {
             pixie,
-            oauth_state_token: build_state_token(),
+            oauth_state_token: Mutex::new(Some(build_state_token())),
             shutdown_tx,
             shutdown_rx: Mutex::new(shutdown_rx),
             session: Mutex::new(None),
@@ -61,8 +61,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("Session: {:?}", app_state.session.lock().await);
 
-    // TODO: trying to remove (with take()) the state token from app_state (for one-time use)
-    println!("State: {:?}", app_state.oauth_state_token.as_ref().unwrap());
+    println!("State: {:?}", app_state.oauth_state_token.lock().await);
 
     Ok(())
 }

@@ -30,7 +30,7 @@ pub struct Session {
 }
 
 pub async fn log_in(app_state: Arc<AppState>) -> Result<(), LogInError> {
-    let state_token = app_state.oauth_state_token.clone().unwrap();
+    let state_token = app_state.oauth_state_token.lock().await.clone().unwrap();
     let challenge = app_state.pixie.challenge.clone();
 
     let app = Router::new()

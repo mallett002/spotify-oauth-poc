@@ -21,8 +21,8 @@ const REDIRECT_URI: &'static str = "http://127.0.0.1:8080/callback";
 //     }
 // }
 
-pub fn build_state_token() -> Option<String> {
-    Some(Alphanumeric.sample_string(&mut rand::rng(), 128))
+pub fn build_state_token() -> String {
+    Alphanumeric.sample_string(&mut rand::rng(), 128)
 }
 
 #[derive(Serialize)]
