@@ -53,7 +53,6 @@ impl AppState {
 
 // TODO:
 // - build out cli: logs user in. prompts user which operation to perform (eg. get profile, playlist etc)
-// - unit tests
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -64,4 +63,32 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Session: {:?}", app_state.session.lock().await);
 
     Ok(())
+}
+
+#[cfg(test)]
+mod main_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn should_create_initial_app_state() {
+        let app_state = AppState::build();
+
+        // pixie has verifier and challenge 
+        assert_eq!(app_state.pixie.verifier.len(), 128);
+        assert_eq!(app_state.pixie.challenge.len(), 43);
+
+        // state token exists
+        let token = app_state.oauth_state_token.lock().await;
+        assert!(token.is_some());
+        assert_eq!(token.as_ref().unwrap().len(), 128);
+
+        // shutdown_tx & rx
+        app_state.shutdown_tx.send(()).await.unwrap();
+
+        let msg = app_state.shutdown_rx.lock().await.recv().await;
+        assert!(msg.is_some());
+
+        // session
+        assert!(app_state.session.lock().await.is_none());
+    }
 }
