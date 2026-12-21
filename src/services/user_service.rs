@@ -42,6 +42,8 @@ pub async fn log_in(app_state: Arc<AppState>) -> Result<(), LogInError> {
     // authorize user through browser - if fails, signal shutdown for server
     let shutdown_tx_for_browser = app_state.shutdown_tx.clone();
 
+    // TODO: create BrowserAuthService and inject the SpotifyBrowserAuthorizer into it (through new)
+
     let browser_task = tokio::spawn(async move {
         match authorize_user(&state_token, &challenge).await {
             Ok(()) => Ok(()),
@@ -53,18 +55,39 @@ pub async fn log_in(app_state: Arc<AppState>) -> Result<(), LogInError> {
         }
     });
 
-    // spin up local web server and use it when authorizing user concurrently
-    axum::serve(listener, app)
-        .with_graceful_shutdown(async move {
-            app_state.shutdown_rx.lock().await.recv().await;
-        })
-        .await
-        .unwrap();
-
-    match browser_task.await {
-        Ok(result) => result?,
-        Err(e) => return Err(LogInError::Task(e)),
-    }
-
+    // // spin up local web server and use it when authorizing user concurrently
+    // axum::serve(listener, app)
+    //     .with_graceful_shutdown(async move {
+    //         app_state.shutdown_rx.lock().await.recv().await;
+    //     })
+    //     .await
+    //     .unwrap();
+    //
+    // match browser_task.await {
+    //     Ok(result) => result?,
+    //     Err(e) => return Err(LogInError::Task(e)),
+    // }
+    //
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[tokio::test]
+    async fn should_authorize_user() {
+        let app_state = Arc::new(AppState::build());
+
+        match log_in(app_state).await {
+            Ok(_) => {
+
+            },
+            Err(e) => {
+                panic!("failed: {}", e);
+            }
+        }
+    }
+    
 }

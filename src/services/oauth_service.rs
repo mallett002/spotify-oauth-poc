@@ -23,20 +23,45 @@ struct AuthCodeParams {
     code_challenge: String,
 }
 
-pub async fn authorize_user(state: &str, code_challenge: &str) -> Result<(), Error> {
-    let request = AuthCodeParams {
-        client_id: String::from(CLIENT_ID),
-        response_type: String::from("code"),
-        redirect_uri: REDIRECT_URI,
-        scope: String::from("user-read-private user-read-email"),
-        state: state.to_string(),
-        code_challenge_method: String::from("S256"),
-        code_challenge: code_challenge.to_string(),
-    };
+// 
+// trait to define behavior
+trait BrowserAuthorizer {
+    fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error>;
+}
 
-    let url_params = serde_url_params::to_string(&request).unwrap();
+// struct to implement it
+struct SpotifyBrowserAuthorizer;
+impl BrowserAuthorizer for SpotifyBrowserAuthorizer {
+    fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error> {
+        let request = AuthCodeParams {
+            client_id: String::from(CLIENT_ID),
+            response_type: String::from("code"),
+            redirect_uri: REDIRECT_URI,
+            scope: String::from("user-read-private user-read-email"),
+            state: state.to_string(),
+            code_challenge_method: String::from("S256"),
+            code_challenge: code_challenge.to_string(),
+        };
 
-    webbrowser::open(format!("https://accounts.spotify.com/authorize?{url_params}").as_str())
+        let url_params = serde_url_params::to_string(&request).unwrap();
+
+        webbrowser::open(format!("https://accounts.spotify.com/authorize?{url_params}").as_str())
+    }
+}
+
+// inject in into interface & use through interface (ex service
+pub struct BrowserAuthService<T: BrowserAuthorizer> {
+    client: T,
+}
+
+impl<T: BrowserAuthorizer> BrowserAuthService<T> {
+    pub fn new(client: T) -> Self {
+        Self { client }
+    }
+
+    fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error> {
+        self.client.authorize_user(state, code_challenge)
+    }
 }
 
 pub async fn exchange_code_for_tokens(
