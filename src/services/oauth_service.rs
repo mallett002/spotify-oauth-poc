@@ -25,12 +25,12 @@ struct AuthCodeParams {
 
 // 
 // trait to define behavior
-trait BrowserAuthorizer {
+pub trait BrowserAuthorizer {
     fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error>;
 }
 
 // struct to implement it
-struct SpotifyBrowserAuthorizer;
+pub struct SpotifyBrowserAuthorizer;
 impl BrowserAuthorizer for SpotifyBrowserAuthorizer {
     fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error> {
         let request = AuthCodeParams {
@@ -51,7 +51,7 @@ impl BrowserAuthorizer for SpotifyBrowserAuthorizer {
 
 // inject in into interface & use through interface (ex service
 pub struct BrowserAuthService<T: BrowserAuthorizer> {
-    client: T,
+    pub client: T,
 }
 
 impl<T: BrowserAuthorizer> BrowserAuthService<T> {
@@ -59,7 +59,7 @@ impl<T: BrowserAuthorizer> BrowserAuthService<T> {
         Self { client }
     }
 
-    fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error> {
+    pub fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error> {
         self.client.authorize_user(state, code_challenge)
     }
 }

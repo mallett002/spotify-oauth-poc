@@ -3,13 +3,11 @@ use thiserror::Error;
 
 use crate::{
     AppState, routers,
-    services::{
-        oauth_service::authorize_user,
-    },
+    services::oauth_service::{BrowserAuthService, BrowserAuthorizer},
 };
 
 use axum::Router;
-use std::sync::{Arc};
+use std::sync::Arc;
 
 #[derive(Debug, Error)]
 pub enum LogInError {
@@ -29,7 +27,10 @@ pub struct Session {
     pub refresh_token: String,
 }
 
-pub async fn log_in(app_state: Arc<AppState>) -> Result<(), LogInError> {
+pub async fn log_in<T: BrowserAuthorizer + Send + 'static>(
+    app_state: Arc<AppState>,
+    browser_auth_service: BrowserAuthService<T>,
+) -> Result<(), LogInError> {
     let state_token = app_state.oauth_state_token.lock().await.clone().unwrap();
     let challenge = app_state.pixie.challenge.clone();
 
@@ -42,10 +43,8 @@ pub async fn log_in(app_state: Arc<AppState>) -> Result<(), LogInError> {
     // authorize user through browser - if fails, signal shutdown for server
     let shutdown_tx_for_browser = app_state.shutdown_tx.clone();
 
-    // TODO: create BrowserAuthService and inject the SpotifyBrowserAuthorizer into it (through new)
-
     let browser_task = tokio::spawn(async move {
-        match authorize_user(&state_token, &challenge).await {
+        match browser_auth_service.authorize_user(&state_token, &challenge) {
             Ok(()) => Ok(()),
             Err(e) => {
                 eprintln!("browser open failed: {e}");
@@ -55,19 +54,19 @@ pub async fn log_in(app_state: Arc<AppState>) -> Result<(), LogInError> {
         }
     });
 
-    // // spin up local web server and use it when authorizing user concurrently
-    // axum::serve(listener, app)
-    //     .with_graceful_shutdown(async move {
-    //         app_state.shutdown_rx.lock().await.recv().await;
-    //     })
-    //     .await
-    //     .unwrap();
-    //
-    // match browser_task.await {
-    //     Ok(result) => result?,
-    //     Err(e) => return Err(LogInError::Task(e)),
-    // }
-    //
+    // spin up local web server and use it when authorizing user concurrently
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async move {
+            app_state.shutdown_rx.lock().await.recv().await;
+        })
+        .await
+        .unwrap();
+
+    match browser_task.await {
+        Ok(result) => result?,
+        Err(e) => return Err(LogInError::Task(e)),
+    }
+
     Ok(())
 }
 
@@ -81,13 +80,10 @@ mod tests {
         let app_state = Arc::new(AppState::build());
 
         match log_in(app_state).await {
-            Ok(_) => {
-
-            },
+            Ok(_) => {}
             Err(e) => {
                 panic!("failed: {}", e);
             }
         }
     }
-    
 }

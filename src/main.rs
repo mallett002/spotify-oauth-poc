@@ -2,7 +2,7 @@ use std::sync::Arc;
 use tokio::sync::{Mutex, mpsc};
 
 use crate::services::{
-    oauth_service::build_state_token,
+    oauth_service::{ build_state_token, BrowserAuthService, SpotifyBrowserAuthorizer},
     pkce_service::Pkce,
     user_service::{Session, log_in},
 };
@@ -57,8 +57,9 @@ impl AppState {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app_state = Arc::new(AppState::build());
+    let browser_auth_service = BrowserAuthService::new(SpotifyBrowserAuthorizer{});
 
-    log_in(Arc::clone(&app_state)).await?;
+    log_in(Arc::clone(&app_state), browser_auth_service).await?;
 
     println!("Session: {:?}", app_state.session.lock().await);
 
@@ -73,7 +74,7 @@ mod main_tests {
     async fn should_create_initial_app_state() {
         let app_state = AppState::build();
 
-        // pixie has verifier and challenge 
+        // pixie has verifier and challenge
         assert_eq!(app_state.pixie.verifier.len(), 128);
         assert_eq!(app_state.pixie.challenge.len(), 43);
 
