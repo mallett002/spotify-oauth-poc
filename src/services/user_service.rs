@@ -27,9 +27,9 @@ pub struct Session {
     pub refresh_token: String,
 }
 
-pub async fn log_in<T: BrowserAuthorizer + Send + 'static>(
+pub async fn log_in<T: BrowserAuthorizer + Send + Sync + 'static>(
     app_state: Arc<AppState>,
-    browser_auth_service: BrowserAuthService<T>,
+    browser_auth_service: Arc<BrowserAuthService<T>>,
 ) -> Result<(), LogInError> {
     let state_token = app_state.oauth_state_token.lock().await.clone().unwrap();
     let challenge = app_state.pixie.challenge.clone();

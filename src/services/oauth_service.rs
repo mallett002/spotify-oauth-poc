@@ -55,6 +55,7 @@ pub struct BrowserAuthService<T: BrowserAuthorizer> {
 }
 
 impl<T: BrowserAuthorizer> BrowserAuthService<T> {
+    // Create a new BrowserAuthService struct with a client that implements BrowserAuthorizer trait
     pub fn new(client: T) -> Self {
         Self { client }
     }
