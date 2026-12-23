@@ -74,10 +74,25 @@ pub async fn log_in<T: BrowserAuthorizer + Send + Sync + 'static>(
 mod tests {
     use super::*;
     use std::sync::Arc;
+    use std::io::Error;
 
     #[tokio::test]
-    async fn should_authorize_user() {
+    async fn should_authorize_user_through_browser() {
         let app_state = Arc::new(AppState::build());
+
+        // TODO: refcell?
+        struct FakeClient {
+            call_count: u8,
+        }
+
+        impl BrowserAuthorizer for FakeClient {
+            fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error> {
+                self.call_count += 1;
+                Ok(())
+            }
+        }
+
+        let service = BrowserAuthService::new(FakeClient);
 
         match log_in(app_state).await {
             Ok(_) => {}
