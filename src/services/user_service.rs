@@ -79,6 +79,7 @@ mod tests {
 
     #[tokio::test]
     async fn should_authorize_user_through_browser() {
+        // Given
         let app_state = Arc::new(AppState::build());
 
         struct FakeClient {
@@ -86,8 +87,6 @@ mod tests {
             state: Mutex<String>,
             code_challenge: Mutex<String>,
         }
-
-        unsafe impl Sync for FakeClient {}
 
         impl BrowserAuthorizer for FakeClient {
             fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error> {
@@ -107,8 +106,10 @@ mod tests {
 
         let service = Arc::new(BrowserAuthService::new(fake_client));
 
+        // When
         match log_in(app_state, Arc::clone(&service)).await {
             Ok(_) => {
+                // Then
                 assert_eq!(*service.client.call_count.lock().unwrap(), 1);
             }
             Err(e) => {
