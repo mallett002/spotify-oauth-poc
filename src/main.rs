@@ -58,8 +58,16 @@ impl AppState {
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app_state = Arc::new(AppState::build());
     let browser_auth_service = Arc::new(BrowserAuthService::new(SpotifyBrowserAuthorizer {}));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:8080")
+        .await
+        .unwrap();
 
-    log_in(Arc::clone(&app_state), Arc::clone(&browser_auth_service)).await?;
+    log_in(
+        Arc::clone(&app_state),
+        Arc::clone(&browser_auth_service),
+        listener,
+    )
+    .await?;
 
     println!("Session: {:?}", app_state.session.lock().await);
 
@@ -92,4 +100,7 @@ mod main_tests {
         // session
         assert!(app_state.session.lock().await.is_none());
     }
+
+    #[tokio::test]
+    async fn should_call_login() {}
 }
