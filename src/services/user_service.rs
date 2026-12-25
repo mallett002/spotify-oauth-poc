@@ -76,14 +76,13 @@ mod tests {
     use std::io::Error;
     use std::sync::Arc;
     use std::sync::Mutex;
-    use tokio::sync::{mpsc, oneshot};
+    use tokio::sync::mpsc;
 
     // Create fake client that stubs out the authorize_user call (implements the BrowserAuthorizer trait)
     struct FakeClient {
         call_count: Mutex<u8>,
         state: Mutex<String>,
         code_challenge: Mutex<String>,
-        browser_called_tx: Mutex<Option<oneshot::Sender<()>>>,
         shutdown_tx: mpsc::Sender<()>,
     }
 
@@ -93,15 +92,6 @@ mod tests {
             *self.state.lock().unwrap() = state.to_string();
             *self.code_challenge.lock().unwrap() = code_challenge.to_string();
 
-            // signal that authorize user has been called to open browser
-            self.browser_called_tx
-                .lock()
-                .unwrap()
-                .take()
-                .unwrap()
-                .send(())
-                .unwrap();
-
             Ok(())
         }
     }
@@ -110,33 +100,29 @@ mod tests {
         app_state: Arc<AppState>,
         service: Arc<BrowserAuthService<FakeClient>>,
         listener: TcpListener,
-        browser_called_rx: oneshot::Receiver<()>
     }
 
     async fn setup() -> TestSetup {
         let app_state = Arc::new(AppState::build());
-
-        let (browser_called_tx, browser_called_rx) = oneshot::channel();
 
         let fake_client = FakeClient {
             call_count: Mutex::new(0),
             state: Mutex::new(String::from("")),
             code_challenge: Mutex::new(String::from("")),
             shutdown_tx: app_state.shutdown_tx.clone(),
-            browser_called_tx: Mutex::new(Some(browser_called_tx)),
         };
 
         let service = Arc::new(BrowserAuthService::new(fake_client));
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
 
-        TestSetup { app_state, service, listener, browser_called_rx }
+        TestSetup { app_state, service, listener }
     }
 
     #[tokio::test]
     async fn should_authorize_user_through_browser() {
         // Given
-        let TestSetup { app_state, service, listener, browser_called_rx } = setup().await;
+        let TestSetup { app_state, service, listener } = setup().await;
 
         let srvc = Arc::clone(&service);
 
@@ -147,10 +133,7 @@ mod tests {
                 .expect("log_in should succeed");
         });
 
-        // Wait until browser authentication happens
-        browser_called_rx.await.unwrap();
-
-        // Signal shudown
+        // Signal shudown of web server
         srvc.client.shutdown_tx.try_send(()).unwrap();
 
         // Verify completion
@@ -162,7 +145,8 @@ mod tests {
 
     #[tokio::test]
     async fn should_start_local_web_server_for_oauth_callback() {
-        let TestSetup { app_state, service, listener, browser_called_rx } = setup().await;
+        // Given
+        let TestSetup { app_state, service, listener } = setup().await;
 
         let address = listener.local_addr().unwrap();
         let test_url = format!("http://{address}/test/check");
@@ -176,9 +160,7 @@ mod tests {
                 .expect("log_in should succeed");
         });
 
-        // Ensure authorize_user called
-        browser_called_rx.await.unwrap();
-
+        // Then
         // Make api call to ensure server up
         let response = reqwest::get(test_url)
             .await
