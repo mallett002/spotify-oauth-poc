@@ -1,8 +1,8 @@
 use std::sync::Arc;
-use tokio::sync::{Mutex, mpsc};
+use tokio::{net::TcpListener, sync::{Mutex, mpsc}};
 
 use crate::services::{
-    oauth_service::{BrowserAuthService, SpotifyBrowserAuthorizer, build_state_token},
+    oauth_service::{BrowserAuthService, BrowserAuthorizer, SpotifyBrowserAuthorizer, build_state_token},
     pkce_service::Pkce,
     user_service::{Session, log_in},
 };
@@ -54,13 +54,13 @@ impl AppState {
 // TODO:
 // - build out cli: logs user in. prompts user which operation to perform (eg. get profile, playlist etc)
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+async fn run_auth<T: BrowserAuthorizer + Send + Sync + 'static>(
+    authorizer: T,
+    listener: TcpListener,
+) -> Result<(), Box<dyn std::error::Error>> {
     let app_state = Arc::new(AppState::build());
-    let browser_auth_service = Arc::new(BrowserAuthService::new(SpotifyBrowserAuthorizer {}));
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:8080")
-        .await
-        .unwrap();
+
+    let browser_auth_service = Arc::new(BrowserAuthService::new(authorizer));
 
     log_in(
         Arc::clone(&app_state),
@@ -74,9 +74,34 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:8080")
+        .await
+        .unwrap();
+
+    run_auth(SpotifyBrowserAuthorizer {}, listener).await
+}
+
 #[cfg(test)]
 mod main_tests {
     use super::*;
+    use std::io::Error;
+    use std::sync::Mutex;
+    use services::oauth_service::BrowserAuthorizer;
+
+    struct FakeSpotifyAuthorizer {
+        call_count: Arc<Mutex<u8>>,
+    }
+
+    impl BrowserAuthorizer for FakeSpotifyAuthorizer {
+        fn authorize_user(&self, _state: &str, _code_challenge: &str) -> Result<(), Error> {
+            *self.call_count.lock().unwrap() += 1;
+
+            Ok(())
+        }
+    }
 
     #[tokio::test]
     async fn should_create_initial_app_state() {
@@ -102,5 +127,17 @@ mod main_tests {
     }
 
     #[tokio::test]
-    async fn should_call_login() {}
+    async fn should_call_login() {
+        let call_count = Arc::new(Mutex::new(0));
+
+        let fake_client = FakeSpotifyAuthorizer { call_count: Arc::clone(&call_count) };
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .unwrap();
+
+        let _ = run_auth(fake_client, listener).await;
+
+        assert_eq!(*call_count.lock().unwrap(), 1);
+    }
 }
