@@ -55,10 +55,10 @@ impl AppState {
 // - build out cli: logs user in. prompts user which operation to perform (eg. get profile, playlist etc)
 
 async fn run_auth<T: BrowserAuthorizer + Send + Sync + 'static>(
+    app_state: Arc<AppState>,
     authorizer: T,
     listener: TcpListener,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let app_state = Arc::new(AppState::build());
 
     let browser_auth_service = Arc::new(BrowserAuthService::new(authorizer));
 
@@ -76,12 +76,13 @@ async fn run_auth<T: BrowserAuthorizer + Send + Sync + 'static>(
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let app_state = Arc::new(AppState::build());
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:8080")
         .await
         .unwrap();
 
-    run_auth(SpotifyBrowserAuthorizer {}, listener).await
+    run_auth(app_state, SpotifyBrowserAuthorizer {}, listener).await
 }
 
 #[cfg(test)]
@@ -90,14 +91,25 @@ mod main_tests {
     use std::io::Error;
     use std::sync::Mutex;
     use services::oauth_service::BrowserAuthorizer;
+    use tokio::sync::oneshot;
 
     struct FakeSpotifyAuthorizer {
         call_count: Arc<Mutex<u8>>,
+        auth_complete_tx: Mutex<Option<oneshot::Sender<()>>>,
     }
 
     impl BrowserAuthorizer for FakeSpotifyAuthorizer {
-        fn authorize_user(&self, _state: &str, _code_challenge: &str) -> Result<(), Error> {
+        fn authorize_user(&self, state: &str, _code_challenge: &str) -> Result<(), Error> {
             *self.call_count.lock().unwrap() += 1;
+
+            // notifiy that authorize user completed
+            self.auth_complete_tx
+                .lock()
+                .unwrap()
+                .take()
+                .unwrap()
+                .send(())
+                .unwrap();
 
             Ok(())
         }
@@ -127,16 +139,36 @@ mod main_tests {
     }
 
     #[tokio::test]
-    async fn should_call_login() {
+    async fn should_call_authorize_user() {
+        let app_state = Arc::new(AppState::build());
+        let app_state_for_shutdown = Arc::clone(&app_state);
         let call_count = Arc::new(Mutex::new(0));
 
-        let fake_client = FakeSpotifyAuthorizer { call_count: Arc::clone(&call_count) };
+        let (auth_complete_tx, auth_complete_rx) = oneshot::channel::<()>();
+
+        let fake_client = FakeSpotifyAuthorizer {
+            call_count: Arc::clone(&call_count),
+            auth_complete_tx: Mutex::new(Some(auth_complete_tx)),
+        };
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
             .await
             .unwrap();
 
-        let _ = run_auth(fake_client, listener).await;
+        // call run_auth:
+        // spins up server in background
+        let auth_task = tokio::spawn(async move {
+            run_auth(Arc::clone(&app_state), fake_client, listener).await;
+        });
+
+        // sync signal - authorize_user completed
+        auth_complete_rx.await.expect("should have received auth complete notification");
+
+        // tell server to shutdown
+        app_state_for_shutdown.shutdown_tx.send(()).await.unwrap();
+
+        // wait for auth_task to finish
+        auth_task.await.unwrap();
 
         assert_eq!(*call_count.lock().unwrap(), 1);
     }
