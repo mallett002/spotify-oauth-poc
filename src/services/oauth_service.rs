@@ -12,18 +12,6 @@ pub fn build_state_token() -> String {
     Alphanumeric.sample_string(&mut rand::rng(), 128)
 }
 
-#[derive(Serialize)]
-struct AuthCodeParams {
-    client_id: String,
-    response_type: String,
-    redirect_uri: &'static str,
-    state: String,
-    scope: String,
-    code_challenge_method: String,
-    code_challenge: String,
-}
-
-// 
 // trait to define behavior
 pub trait BrowserAuthorizer {
     fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error>;
@@ -65,6 +53,17 @@ impl<T: BrowserAuthorizer> BrowserAuthService<T> {
     }
 }
 
+#[derive(Serialize)]
+struct AuthCodeParams {
+    client_id: String,
+    response_type: String,
+    redirect_uri: &'static str,
+    state: String,
+    scope: String,
+    code_challenge_method: String,
+    code_challenge: String,
+}
+
 pub async fn exchange_code_for_tokens(
     code: String,
     verifier: &str,
@@ -95,4 +94,8 @@ mod tests {
 
         assert_eq!(state_token.len(), 128);
     }
+
+    // TODO: tests for:
+        // authorize_user
+        // exchange_code_for_tokens
 }
