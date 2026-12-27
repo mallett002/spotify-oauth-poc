@@ -12,6 +12,22 @@ pub fn build_state_token() -> String {
     Alphanumeric.sample_string(&mut rand::rng(), 128)
 }
 
+fn build_auth_url(state: &str, code_challenge: &str) -> String {
+    let request = AuthCodeParams {
+        client_id: String::from(CLIENT_ID),
+        response_type: String::from("code"),
+        redirect_uri: REDIRECT_URI,
+        scope: String::from("user-read-private user-read-email"),
+        state: state.to_string(),
+        code_challenge_method: String::from("S256"),
+        code_challenge: code_challenge.to_string(),
+    };
+
+    let url_params = serde_url_params::to_string(&request).unwrap();
+
+    format!("https://accounts.spotify.com/authorize?{url_params}")
+}
+
 // trait to define behavior
 pub trait BrowserAuthorizer {
     fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error>;
@@ -21,19 +37,9 @@ pub trait BrowserAuthorizer {
 pub struct SpotifyBrowserAuthorizer;
 impl BrowserAuthorizer for SpotifyBrowserAuthorizer {
     fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error> {
-        let request = AuthCodeParams {
-            client_id: String::from(CLIENT_ID),
-            response_type: String::from("code"),
-            redirect_uri: REDIRECT_URI,
-            scope: String::from("user-read-private user-read-email"),
-            state: state.to_string(),
-            code_challenge_method: String::from("S256"),
-            code_challenge: code_challenge.to_string(),
-        };
+        let auth_url = build_auth_url(state, code_challenge);
 
-        let url_params = serde_url_params::to_string(&request).unwrap();
-
-        webbrowser::open(format!("https://accounts.spotify.com/authorize?{url_params}").as_str())
+        webbrowser::open(&auth_url)
     }
 }
 
@@ -93,6 +99,16 @@ mod tests {
         let state_token = build_state_token();
 
         assert_eq!(state_token.len(), 128);
+    }
+
+    #[test]
+    fn should_build_auth_url() {
+        let url = build_auth_url("test-state", "test-challenge");
+
+        assert!(url.starts_with("https://accounts.spotify.com/authorize?"));
+        assert!(url.contains("state=test-state"));
+        assert!(url.contains("code_challenge=test-challenge"));
+        assert!(url.contains("client_id="));
     }
 
     // TODO: tests for:
