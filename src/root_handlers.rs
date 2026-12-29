@@ -59,3 +59,5 @@ pub async fn callback_handler(
 
     Ok(String::from("Successfully logged in"))
 }
+
+// TODO: tests

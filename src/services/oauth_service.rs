@@ -28,18 +28,59 @@ fn build_auth_url(state: &str, code_challenge: &str) -> String {
     format!("https://accounts.spotify.com/authorize?{url_params}")
 }
 
+/*
+    BrowserAuthService {
+        new(client: T) -> BrowserAuthService
+
+        client: ( SpotifyBrowserAuthorizer (T: BrowserAuthorizer) ) {
+            fn authorize_user
+
+            browser: SystemBrowser (B: BrowserOpener) {
+                fn open
+            }
+        }
+
+    }
+*/
+
+// Browser open functionality ---------------------------------------------------------------------
+// trait to define behavior - open browser
+pub trait BrowserOpener {
+    fn open(&self, auth_url: &str) -> Result<(), Error>;
+}
+
+// struct that implements the trait (client)
+pub struct SystemBrowser;
+
+impl BrowserOpener for SystemBrowser {
+    fn open(&self, auth_url: &str) -> Result<(), Error> {
+        webbrowser::open(auth_url)
+    }
+}
+
+// struct to implement it
+pub struct SpotifyBrowserAuthorizer<B: BrowserOpener> {
+    browser: B,
+}
+
 // trait to define behavior
 pub trait BrowserAuthorizer {
     fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error>;
 }
 
-// struct to implement it
-pub struct SpotifyBrowserAuthorizer;
-impl BrowserAuthorizer for SpotifyBrowserAuthorizer {
+// When creating the SpotifyBrowserAuthorizer (client), give it a browser (for the open functionality)
+impl<B: BrowserOpener> SpotifyBrowserAuthorizer<B> {
+    pub fn new(browser: B) -> Self {
+        SpotifyBrowserAuthorizer { browser }
+    }
+}
+
+// authorize user functionality ------------------------------------------------------------------
+impl<B: BrowserOpener> BrowserAuthorizer for SpotifyBrowserAuthorizer<B> {
     fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error> {
         let auth_url = build_auth_url(state, code_challenge);
 
-        webbrowser::open(&auth_url)
+        self.browser.open(&auth_url)
     }
 }
 
@@ -93,6 +134,24 @@ pub async fn exchange_code_for_tokens(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+    use std::rc::Rc;
+
+    struct OpenCall {
+        url: String,
+    }
+
+    struct FakeBrowser {
+        calls: Rc<Mutex<Vec<OpenCall>>>
+    }
+
+    impl BrowserOpener for FakeBrowser {
+        fn open(&self, auth_url: &str) -> Result<(), Error> {
+            self.calls.lock().unwrap().push(OpenCall { url: auth_url.to_string() });
+
+            Ok(())
+        }
+    }
 
     #[test]
     fn build_should_build_oauth_state_with_new_state_token() {
@@ -111,7 +170,28 @@ mod tests {
         assert!(url.contains("client_id="));
     }
 
-    // TODO: tests for:
-        // authorize_user
-        // exchange_code_for_tokens
+    #[test]
+    fn should_have_browser_for_open_with_auth_url() {
+        // Given
+        let calls = Rc::new(Mutex::new(vec![]));
+        let calls_for_assert = Rc::clone(&calls);
+        let browser = FakeBrowser{calls};
+        let client = SpotifyBrowserAuthorizer::new(browser);
+        let service = BrowserAuthService::new(client);
+
+        let state = "test-state";
+        let code_challenge = "test-challenge";
+
+        // When
+        service.authorize_user(state, code_challenge).expect("authorize_user call should succeed");
+
+        // Then
+        let open_calls = calls_for_assert.lock().unwrap();
+        assert_eq!(open_calls.len(), 1);
+
+        // let open_call = *&open_calls.get(0).expect("open calls should contain one call");
+        let open_call = open_calls.first().unwrap();
+        assert!(open_call.url.contains("state=test-state"));
+        assert!(open_call.url.contains("code_challenge=test-challenge"));
+    }
 }

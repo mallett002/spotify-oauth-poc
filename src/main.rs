@@ -1,8 +1,14 @@
 use std::sync::Arc;
-use tokio::{net::TcpListener, sync::{Mutex, mpsc}};
+use tokio::{
+    net::TcpListener,
+    sync::{Mutex, mpsc},
+};
 
 use crate::services::{
-    oauth_service::{BrowserAuthService, BrowserAuthorizer, SpotifyBrowserAuthorizer, build_state_token},
+    oauth_service::{
+        BrowserAuthService, BrowserAuthorizer, SpotifyBrowserAuthorizer, SystemBrowser,
+        build_state_token,
+    },
     pkce_service::Pkce,
     user_service::{Session, log_in},
 };
@@ -59,7 +65,6 @@ async fn run_auth<T: BrowserAuthorizer + Send + Sync + 'static>(
     authorizer: T,
     listener: TcpListener,
 ) -> Result<(), Box<dyn std::error::Error>> {
-
     let browser_auth_service = Arc::new(BrowserAuthService::new(authorizer));
 
     log_in(
@@ -82,15 +87,20 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .await
         .unwrap();
 
-    run_auth(app_state, SpotifyBrowserAuthorizer {}, listener).await
+    run_auth(
+        app_state,
+        SpotifyBrowserAuthorizer::new(SystemBrowser {}),
+        listener,
+    )
+    .await
 }
 
 #[cfg(test)]
 mod main_tests {
     use super::*;
+    use services::oauth_service::BrowserAuthorizer;
     use std::io::Error;
     use std::sync::Mutex;
-    use services::oauth_service::BrowserAuthorizer;
     use tokio::sync::oneshot;
 
     struct FakeSpotifyAuthorizer {
@@ -151,9 +161,7 @@ mod main_tests {
             auth_complete_tx: Mutex::new(Some(auth_complete_tx)),
         };
 
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
-            .await
-            .unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
 
         // call run_auth:
         // spins up server in background
@@ -162,7 +170,9 @@ mod main_tests {
         });
 
         // sync signal - authorize_user completed
-        auth_complete_rx.await.expect("should have received auth complete notification");
+        auth_complete_rx
+            .await
+            .expect("should have received auth complete notification");
 
         // tell server to shutdown
         app_state_for_shutdown.shutdown_tx.send(()).await.unwrap();
