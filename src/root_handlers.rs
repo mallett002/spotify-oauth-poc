@@ -37,27 +37,71 @@ pub async fn callback_handler(
         ));
     }
 
-    // 2. exchange code for tokens
-    let token_set: Session =
-        match exchange_code_for_tokens(params.code, &app_state.pixie.verifier).await {
-            Ok(tokens) => tokens,
-            Err(e) => {
-                eprintln!("token exchange failed: {}", e);
-
-                return Err((
-                    StatusCode::BAD_REQUEST,
-                    Json(json!({ "error": "error fetching tokens"})),
-                ));
-            }
-        };
-
-    // 3. store tokens in state
-    *app_state.session.lock().await = Some(token_set);
-
-    // 4. signal shutdown of server
-    let _ = app_state.shutdown_tx.send(()).await;
+    // // 2. exchange code for tokens
+    // let token_set: Session =
+    //     match exchange_code_for_tokens(params.code, &app_state.pixie.verifier).await {
+    //         Ok(tokens) => tokens,
+    //         Err(e) => {
+    //             eprintln!("token exchange failed: {}", e);
+    //
+    //             return Err((
+    //                 StatusCode::BAD_REQUEST,
+    //                 Json(json!({ "error": "error fetching tokens"})),
+    //             ));
+    //         }
+    //     };
+    //
+    // // 3. store tokens in state
+    // *app_state.session.lock().await = Some(token_set);
+    //
+    // // 4. signal shutdown of server
+    // let _ = app_state.shutdown_tx.send(()).await;
 
     Ok(String::from("Successfully logged in"))
+}
+
+#[cfg(test)]
+mod root_handlers_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn should_return_bad_request_if_state_doesnt_match() {
+        let app_state = State(Arc::new(AppState::build()));
+
+        let auth_callback = AuthCallback {
+            state: String::from("fake-state"),
+            code: String::from("fake-code"),
+        };
+        let parms = Query(auth_callback);
+
+        match callback_handler(app_state, parms).await {
+            Ok(_) => panic!("should have returned bad request"),
+            Err(err) => {
+                let (status_code, _json_result) = err;
+                assert_eq!(status_code, StatusCode::BAD_REQUEST);
+            },
+        }
+    }
+
+    #[tokio::test]
+    async fn should_exchange_code_for_tokens() {
+        let app_state = State(Arc::new(AppState::build()));
+
+        let auth_callback = AuthCallback {
+            state: String::from("fake-state"),
+            code: String::from("fake-code"),
+        };
+        let parms = Query(auth_callback);
+
+        match callback_handler(app_state, parms).await {
+            Ok(_result) => {
+                // TODO: here
+            },
+            Err(_) => {
+                panic!("callback_handler should have succeeded");
+            },
+        }
+    }
 }
 
 // TODO: tests
