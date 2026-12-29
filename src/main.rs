@@ -166,7 +166,7 @@ mod main_tests {
         // call run_auth:
         // spins up server in background
         let auth_task = tokio::spawn(async move {
-            run_auth(Arc::clone(&app_state), fake_client, listener).await;
+            let _ = run_auth(Arc::clone(&app_state), fake_client, listener).await;
         });
 
         // sync signal - authorize_user completed
