@@ -53,9 +53,9 @@ pub async fn callback_handler(
     //
     // // 3. store tokens in state
     // *app_state.session.lock().await = Some(token_set);
-    //
+
     // // 4. signal shutdown of server
-    // let _ = app_state.shutdown_tx.send(()).await;
+    let _ = app_state.shutdown_tx.send(()).await;
 
     Ok(String::from("Successfully logged in"))
 }
@@ -86,6 +86,7 @@ mod root_handlers_tests {
     #[tokio::test]
     async fn should_exchange_code_for_tokens() {
         let app_state = State(Arc::new(AppState::build()));
+        let other_state = Arc::clone(&app_state);
 
         let auth_callback = AuthCallback {
             state: app_state.oauth_state_token.lock().await.clone().unwrap(),
@@ -95,6 +96,9 @@ mod root_handlers_tests {
 
         match callback_handler(app_state, parms).await {
             Ok(success_message) => {
+                // wait for signal to shutdown server
+                other_state.shutdown_rx.lock().await.recv().await;
+
                 assert_eq!(success_message, String::from("Successfully logged in"));
             },
             Err(_) => {
