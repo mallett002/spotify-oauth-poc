@@ -88,14 +88,14 @@ mod root_handlers_tests {
         let app_state = State(Arc::new(AppState::build()));
 
         let auth_callback = AuthCallback {
-            state: String::from("fake-state"),
+            state: app_state.oauth_state_token.lock().await.clone().unwrap(),
             code: String::from("fake-code"),
         };
         let parms = Query(auth_callback);
 
         match callback_handler(app_state, parms).await {
-            Ok(_result) => {
-                // TODO: here
+            Ok(success_message) => {
+                assert_eq!(success_message, String::from("Successfully logged in"));
             },
             Err(_) => {
                 panic!("callback_handler should have succeeded");
