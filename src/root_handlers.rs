@@ -38,21 +38,21 @@ pub async fn callback_handler(
     }
 
     // // 2. exchange code for tokens
-    // let token_set: Session =
-    //     match exchange_code_for_tokens(params.code, &app_state.pixie.verifier).await {
-    //         Ok(tokens) => tokens,
-    //         Err(e) => {
-    //             eprintln!("token exchange failed: {}", e);
-    //
-    //             return Err((
-    //                 StatusCode::BAD_REQUEST,
-    //                 Json(json!({ "error": "error fetching tokens"})),
-    //             ));
-    //         }
-    //     };
-    //
-    // // 3. store tokens in state
-    // *app_state.session.lock().await = Some(token_set);
+    let token_set: Session =
+        match exchange_code_for_tokens(params.code, &app_state.pixie.verifier).await {
+            Ok(tokens) => tokens,
+            Err(e) => {
+                eprintln!("token exchange failed: {}", e);
+
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({ "error": "error fetching tokens"})),
+                ));
+            }
+        };
+
+    // 3. store tokens in state
+    *app_state.session.lock().await = Some(token_set);
 
     // // 4. signal shutdown of server
     let _ = app_state.shutdown_tx.send(()).await;

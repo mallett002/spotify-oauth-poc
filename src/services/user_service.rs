@@ -4,7 +4,7 @@ use tokio::net::TcpListener;
 
 use crate::{
     AppState, routers,
-    services::oauth_service::{BrowserAuthService, BrowserAuthorizer},
+    services::oauth_service::{BrowserAuthService, ClientAuthorizer},
 };
 
 use axum::Router;
@@ -28,7 +28,7 @@ pub struct Session {
     pub refresh_token: String,
 }
 
-pub async fn log_in<T: BrowserAuthorizer + Send + Sync + 'static>(
+pub async fn log_in<T: ClientAuthorizer + Send + Sync + 'static>(
     app_state: Arc<AppState>,
     browser_auth_service: Arc<BrowserAuthService<T>>,
     listener: TcpListener,
@@ -78,7 +78,7 @@ mod tests {
     use std::sync::Mutex;
     use tokio::sync::mpsc;
 
-    // Create fake client that stubs out the authorize_user call (implements the BrowserAuthorizer trait)
+    // Create fake client that stubs out the authorize_user call (implements the ClientAuthorizer trait)
     struct FakeClient {
         call_count: Mutex<u8>,
         state: Mutex<String>,
@@ -86,7 +86,7 @@ mod tests {
         shutdown_tx: mpsc::Sender<()>,
     }
 
-    impl BrowserAuthorizer for FakeClient {
+    impl ClientAuthorizer for FakeClient {
         fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error> {
             *self.call_count.lock().unwrap() += 1;
             *self.state.lock().unwrap() = state.to_string();

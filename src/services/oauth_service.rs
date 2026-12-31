@@ -32,7 +32,7 @@ fn build_auth_url(state: &str, code_challenge: &str) -> String {
     BrowserAuthService {
         new(client: T) -> BrowserAuthService
 
-        client: ( SpotifyBrowserAuthorizer (T: BrowserAuthorizer) ) {
+        client: ( SpotifyClientAuthorizer (T: ClientAuthorizer) ) {
             fn authorize_user
 
             browser: SystemBrowser (B: BrowserOpener) {
@@ -59,24 +59,24 @@ impl BrowserOpener for SystemBrowser {
 }
 
 // struct to implement it
-pub struct SpotifyBrowserAuthorizer<B: BrowserOpener> {
+pub struct SpotifyClientAuthorizer<B: BrowserOpener> {
     browser: B,
 }
 
 // trait to define behavior
-pub trait BrowserAuthorizer {
+pub trait ClientAuthorizer {
     fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error>;
 }
 
-// When creating the SpotifyBrowserAuthorizer (client), give it a browser (for the open functionality)
-impl<B: BrowserOpener> SpotifyBrowserAuthorizer<B> {
+// When creating the SpotifyClientAuthorizer (client), give it a browser (for the open functionality)
+impl<B: BrowserOpener> SpotifyClientAuthorizer<B> {
     pub fn new(browser: B) -> Self {
-        SpotifyBrowserAuthorizer { browser }
+        SpotifyClientAuthorizer { browser }
     }
 }
 
 // authorize user functionality ------------------------------------------------------------------
-impl<B: BrowserOpener> BrowserAuthorizer for SpotifyBrowserAuthorizer<B> {
+impl<B: BrowserOpener> ClientAuthorizer for SpotifyClientAuthorizer<B> {
     fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error> {
         let auth_url = build_auth_url(state, code_challenge);
 
@@ -85,12 +85,12 @@ impl<B: BrowserOpener> BrowserAuthorizer for SpotifyBrowserAuthorizer<B> {
 }
 
 // inject in into interface & use through interface (ex service
-pub struct BrowserAuthService<T: BrowserAuthorizer> {
+pub struct BrowserAuthService<T: ClientAuthorizer> {
     pub client: T,
 }
 
-impl<T: BrowserAuthorizer> BrowserAuthService<T> {
-    // Create a new BrowserAuthService struct with a client that implements BrowserAuthorizer trait
+impl<T: ClientAuthorizer> BrowserAuthService<T> {
+    // Create a new BrowserAuthService struct with a client that implements ClientAuthorizer trait
     pub fn new(client: T) -> Self {
         Self { client }
     }
@@ -176,7 +176,7 @@ mod tests {
         let calls = Rc::new(Mutex::new(vec![]));
         let calls_for_assert = Rc::clone(&calls);
         let browser = FakeBrowser{calls};
-        let client = SpotifyBrowserAuthorizer::new(browser);
+        let client = SpotifyClientAuthorizer::new(browser);
         let service = BrowserAuthService::new(client);
 
         let state = "test-state";

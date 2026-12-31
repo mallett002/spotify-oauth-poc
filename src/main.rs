@@ -6,7 +6,7 @@ use tokio::{
 
 use crate::services::{
     oauth_service::{
-        BrowserAuthService, BrowserAuthorizer, SpotifyBrowserAuthorizer, SystemBrowser,
+        BrowserAuthService, ClientAuthorizer, SpotifyClientAuthorizer, SystemBrowser,
         build_state_token,
     },
     pkce_service::Pkce,
@@ -60,7 +60,7 @@ impl AppState {
 // TODO:
 // - build out cli: logs user in. prompts user which operation to perform (eg. get profile, playlist etc)
 
-async fn run_auth<T: BrowserAuthorizer + Send + Sync + 'static>(
+async fn run_auth<T: ClientAuthorizer + Send + Sync + 'static>(
     app_state: Arc<AppState>,
     authorizer: T,
     listener: TcpListener,
@@ -89,7 +89,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     run_auth(
         app_state,
-        SpotifyBrowserAuthorizer::new(SystemBrowser {}),
+        SpotifyClientAuthorizer::new(SystemBrowser {}),
         listener,
     )
     .await
@@ -98,7 +98,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod main_tests {
     use super::*;
-    use services::oauth_service::BrowserAuthorizer;
+    use services::oauth_service::ClientAuthorizer;
     use std::io::Error;
     use std::sync::Mutex;
     use tokio::sync::oneshot;
@@ -108,7 +108,7 @@ mod main_tests {
         auth_complete_tx: Mutex<Option<oneshot::Sender<()>>>,
     }
 
-    impl BrowserAuthorizer for FakeSpotifyAuthorizer {
+    impl ClientAuthorizer for FakeSpotifyAuthorizer {
         fn authorize_user(&self, state: &str, _code_challenge: &str) -> Result<(), Error> {
             *self.call_count.lock().unwrap() += 1;
 
