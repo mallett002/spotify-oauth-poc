@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+async-trait = "0.1.96"
 axum = "0.8.9"
 base64 = "0.23.1"
 rand = "0.10.4"

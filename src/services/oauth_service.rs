@@ -2,6 +2,9 @@ use rand::distr::{Alphanumeric, SampleString};
 use serde::{self, Serialize};
 use serde_url_params;
 use std::io::Error;
+use std::pin::Pin;
+use std::sync::Arc;
+use async_trait::async_trait;
 
 use crate::services::user_service::Session;
 
@@ -10,6 +13,17 @@ const REDIRECT_URI: &'static str = "http://127.0.0.1:8080/callback";
 
 pub fn build_state_token() -> String {
     Alphanumeric.sample_string(&mut rand::rng(), 128)
+}
+
+#[derive(Serialize)]
+struct AuthCodeParams {
+    client_id: String,
+    response_type: String,
+    redirect_uri: &'static str,
+    state: String,
+    scope: String,
+    code_challenge_method: String,
+    code_challenge: String,
 }
 
 fn build_auth_url(state: &str, code_challenge: &str) -> String {
@@ -58,14 +72,16 @@ impl BrowserOpener for SystemBrowser {
     }
 }
 
-// struct to implement it
+// service struct to wrap it
 pub struct SpotifyClientAuthorizer<B: BrowserOpener> {
     browser: B,
 }
 
+// authorize user functionality ------------------------------------------------------------------
 // trait to define behavior
 pub trait ClientAuthorizer {
     fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error>;
+    // async fn exchange_code_for_tokens(&self, code: String, verifier: &str) -> Result<Session, reqwest::Error>;
 }
 
 // When creating the SpotifyClientAuthorizer (client), give it a browser (for the open functionality)
@@ -75,7 +91,6 @@ impl<B: BrowserOpener> SpotifyClientAuthorizer<B> {
     }
 }
 
-// authorize user functionality ------------------------------------------------------------------
 impl<B: BrowserOpener> ClientAuthorizer for SpotifyClientAuthorizer<B> {
     fn authorize_user(&self, state: &str, code_challenge: &str) -> Result<(), Error> {
         let auth_url = build_auth_url(state, code_challenge);
@@ -100,26 +115,41 @@ impl<T: ClientAuthorizer> BrowserAuthService<T> {
     }
 }
 
-#[derive(Serialize)]
-struct AuthCodeParams {
-    client_id: String,
-    response_type: String,
-    redirect_uri: &'static str,
-    state: String,
-    scope: String,
-    code_challenge_method: String,
-    code_challenge: String,
+// Token Exchange --------------------------------------------------------------------------------
+// TODO: try putting in mod?
+/*
+    SpotifyTokenService {
+        client: SpotifyTokenClient implements TokenExchanger {
+            pub fn exchange_code_for_tokens
+        }
+    }
+*/
+
+// Trait to define behabior
+#[async_trait]
+pub trait TokenExchanger: Send + Sync {
+    async fn exchange_code_for_tokens(
+        &self,
+        code: &str,
+        verifier: &str,
+    ) -> Result<Session, reqwest::Error>;
 }
 
-pub async fn exchange_code_for_tokens(
-    code: String,
-    verifier: &str,
-) -> Result<Session, reqwest::Error> {
+// Struct to implement
+pub struct SpotifyTokenClient;
+
+#[async_trait]
+impl TokenExchanger for SpotifyTokenClient {
+    async fn exchange_code_for_tokens(
+        &self,
+        code: &str,
+        verifier: &str,
+    ) -> Result<Session, reqwest::Error> {
     reqwest::Client::new()
         .post("https://accounts.spotify.com/api/token")
         .form(&[
             ("grant_type", "authorization_code"),
-            ("code", &code),
+            ("code", code),
             ("redirect_uri", REDIRECT_URI),
             ("client_id", CLIENT_ID),
             ("code_verifier", &verifier),
@@ -129,6 +159,18 @@ pub async fn exchange_code_for_tokens(
         .error_for_status()?
         .json::<Session>()
         .await
+    }
+}
+
+// Service that wraps it
+pub struct SpotifyTokenService {
+    pub client: Arc<dyn TokenExchanger>
+}
+
+impl SpotifyTokenService {
+    pub fn new(client: Arc<dyn TokenExchanger>) -> Self {
+        Self { client }
+    }
 }
 
 #[cfg(test)]

@@ -6,8 +6,7 @@ use tokio::{
 
 use crate::services::{
     oauth_service::{
-        BrowserAuthService, ClientAuthorizer, SpotifyClientAuthorizer, SystemBrowser,
-        build_state_token,
+        BrowserAuthService, ClientAuthorizer, SpotifyClientAuthorizer, SpotifyTokenService, SystemBrowser, TokenExchanger, build_state_token, SpotifyTokenClient
     },
     pkce_service::Pkce,
     user_service::{Session, log_in},
@@ -40,6 +39,7 @@ struct AppState {
     shutdown_tx: mpsc::Sender<()>,
     shutdown_rx: Mutex<mpsc::Receiver<()>>,
     session: Mutex<Option<Session>>,
+    token_service: SpotifyTokenService,
 }
 
 impl AppState {
@@ -47,18 +47,22 @@ impl AppState {
         let pixie: Pkce = Pkce::build();
         let (shutdown_tx, shutdown_rx) = mpsc::channel(1);
 
+        // Service for token exchange:
+        let client = SpotifyTokenClient{}; 
+        let token_service = SpotifyTokenService::new(Arc::new(client));
+
         AppState {
             pixie,
             oauth_state_token: Mutex::new(Some(build_state_token())),
             shutdown_tx,
             shutdown_rx: Mutex::new(shutdown_rx),
             session: Mutex::new(None),
+            token_service,
         }
     }
 }
 
-// TODO:
-// - build out cli: logs user in. prompts user which operation to perform (eg. get profile, playlist etc)
+// TODO: - build out cli: logs user in. prompts user which operation to perform (eg. get profile, playlist etc)
 
 async fn run_auth<T: ClientAuthorizer + Send + Sync + 'static>(
     app_state: Arc<AppState>,
