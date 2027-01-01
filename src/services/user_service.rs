@@ -73,10 +73,13 @@ pub async fn log_in<T: ClientAuthorizer + Send + Sync + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use async_trait::async_trait;
     use std::io::Error;
     use std::sync::Arc;
     use std::sync::Mutex;
     use tokio::sync::mpsc;
+    use crate::services::oauth_service::SpotifyTokenService;
+    use crate::services::oauth_service::TokenExchanger;
 
     // Create fake client that stubs out the authorize_user call (implements the ClientAuthorizer trait)
     struct FakeClient {
@@ -102,8 +105,30 @@ mod tests {
         listener: TcpListener,
     }
 
+    struct FakeSpotifyClient;
+
+    #[async_trait]
+    impl TokenExchanger for FakeSpotifyClient {
+        async fn exchange_code_for_tokens(
+            &self,
+            _code: &str,
+            _verifier: &str,
+        ) -> Result<Session, reqwest::Error> {
+            Ok(Session {
+                access_token: String::from("fake_access_token"),
+                token_type: String::from("fake_token_type"),
+                scope: String::from("fake_scope"),
+                expires_in: 9999,
+                refresh_token: String::from("fake_refresh_token"),
+            })
+        }
+    }
+
     async fn setup() -> TestSetup {
-        let app_state = Arc::new(AppState::build());
+        let fake_client = FakeSpotifyClient {};
+        let token_service = SpotifyTokenService::new(Arc::new(fake_client));
+
+        let app_state = Arc::new(AppState::build(token_service));
 
         let fake_client = FakeClient {
             call_count: Mutex::new(0),
@@ -116,13 +141,21 @@ mod tests {
 
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
 
-        TestSetup { app_state, service, listener }
+        TestSetup {
+            app_state,
+            service,
+            listener,
+        }
     }
 
     #[tokio::test]
     async fn should_authorize_user_through_browser() {
         // Given
-        let TestSetup { app_state, service, listener } = setup().await;
+        let TestSetup {
+            app_state,
+            service,
+            listener,
+        } = setup().await;
 
         let srvc = Arc::clone(&service);
 
@@ -146,7 +179,11 @@ mod tests {
     #[tokio::test]
     async fn should_start_local_web_server_for_oauth_callback() {
         // Given
-        let TestSetup { app_state, service, listener } = setup().await;
+        let TestSetup {
+            app_state,
+            service,
+            listener,
+        } = setup().await;
 
         let address = listener.local_addr().unwrap();
         let test_url = format!("http://{address}/test/check");

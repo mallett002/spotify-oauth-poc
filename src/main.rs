@@ -104,6 +104,7 @@ mod main_tests {
     use std::io::Error;
     use std::sync::Mutex;
     use tokio::sync::oneshot;
+    use async_trait::async_trait;
 
     struct FakeSpotifyAuthorizer {
         call_count: Arc<Mutex<u8>>,
@@ -127,9 +128,31 @@ mod main_tests {
         }
     }
 
+    struct FakeSpotifyClient;
+
+    #[async_trait]
+    impl TokenExchanger for FakeSpotifyClient {
+        async fn exchange_code_for_tokens(
+            &self,
+            _code: &str,
+            _verifier: &str,
+        ) -> Result<Session, reqwest::Error> {
+            Ok(Session {
+                access_token: String::from("fake_access_token"),
+                token_type: String::from("fake_token_type"), 
+                scope: String::from("fake_scope"), 
+                expires_in: 9999,
+                refresh_token: String::from("fake_refresh_token"), 
+            })            
+        }
+    }
+
     #[tokio::test]
     async fn should_create_initial_app_state() {
-        let app_state = AppState::build();
+        let fake_client = FakeSpotifyClient {};
+        let token_service = SpotifyTokenService::new(Arc::new(fake_client));
+
+        let app_state = AppState::build(token_service);
 
         // pixie has verifier and challenge
         assert_eq!(app_state.pixie.verifier.len(), 128);
@@ -152,8 +175,12 @@ mod main_tests {
 
     #[tokio::test]
     async fn should_call_authorize_user() {
-        let app_state = Arc::new(AppState::build());
+        let fake_client = FakeSpotifyClient {};
+        let token_service = SpotifyTokenService::new(Arc::new(fake_client));
+
+        let app_state = Arc::new(AppState::build(token_service));
         let app_state_for_shutdown = Arc::clone(&app_state);
+
         let call_count = Arc::new(Mutex::new(0));
 
         let (auth_complete_tx, auth_complete_rx) = oneshot::channel::<()>();
