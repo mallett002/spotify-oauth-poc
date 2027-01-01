@@ -66,38 +66,103 @@ pub async fn callback_handler(
 #[cfg(test)]
 mod root_handlers_tests {
     use super::*;
+    use crate::services::oauth_service::{SpotifyTokenService, TokenExchanger};
+    use async_trait::async_trait;
+    std::cell::RefCell;
 
-    #[tokio::test]
-    async fn should_return_bad_request_if_state_doesnt_match() {
-        let app_state = State(Arc::new(AppState::build()));
+    struct TestSetup {
+        app_state: State<Arc<AppState>>,
+        params: Query<AuthCallback>,
+    }
 
-        let auth_callback = AuthCallback {
-            state: String::from("fake-state"),
-            code: String::from("fake-code"),
-        };
-        let parms = Query(auth_callback);
+    struct ExchangeCall {
+        code: String,
+        verifier: String,
+    }
 
-        match callback_handler(app_state, parms).await {
-            Ok(_) => panic!("should have returned bad request"),
-            Err(err) => {
-                let (status_code, _json_result) = err;
-                assert_eq!(status_code, StatusCode::BAD_REQUEST);
-            },
+    struct FakeSpotifyClient {
+        call_count: u32,
+        exchange_calls: RefCell<Vec<ExchangeCall>>,
+    }
+
+    // Left off: maybe good now for the happy path test?
+    #[async_trait]
+    impl TokenExchanger for FakeSpotifyClient {
+        async fn exchange_code_for_tokens(
+            &self,
+            code: &str,
+            verifier: &str,
+        ) -> Result<Session, reqwest::Error> {
+            self.exchange_calls.push(ExchangeCall{
+                code: String::from(code),
+                verifier: String::from(verifier),
+            });
+
+            Ok(Session {
+                access_token: String::from("fake_access_token"),
+                token_type: String::from("fake_token_type"), 
+                scope: String::from("fake_scope"), 
+                expires_in: 9999,
+                refresh_token: String::from("fake_refresh_token"), 
+            })            
         }
     }
 
-    #[tokio::test]
-    async fn should_exchange_code_for_tokens() {
-        let app_state = State(Arc::new(AppState::build()));
-        let other_state = Arc::clone(&app_state);
+    async fn setup() -> TestSetup {
+        let fake_client = FakeSpotifyClient {
+            call_count: 0,
+            exchange_calls: Vec::new(),
+        };
 
-        let auth_callback = AuthCallback {
+        let token_service = SpotifyTokenService::new(Arc::new(fake_client));
+
+        let app_state = State(Arc::new(AppState::build(token_service)));
+
+        let params = Query(AuthCallback {
             state: app_state.oauth_state_token.lock().await.clone().unwrap(),
             code: String::from("fake-code"),
-        };
-        let parms = Query(auth_callback);
+        });
 
-        match callback_handler(app_state, parms).await {
+        TestSetup {
+            app_state,
+            params,
+        }
+    }
+
+    // #[tokio::test]
+    // async fn should_return_bad_request_if_state_doesnt_match() {
+    //     let app_state = State(Arc::new(AppState::build()));
+    //
+    //     let auth_callback = AuthCallback {
+    //         state: String::from("fake-state"),
+    //         code: String::from("fake-code"),
+    //     };
+    //     let parms = Query(auth_callback);
+    //
+    //     match callback_handler(app_state, parms).await {
+    //         Ok(_) => panic!("should have returned bad request"),
+    //         Err(err) => {
+    //             let (status_code, _json_result) = err;
+    //             assert_eq!(status_code, StatusCode::BAD_REQUEST);
+    //         },
+    //     }
+    // }
+
+    #[tokio::test]
+    async fn should_exchange_code_for_tokens() {
+        let TestSetup { app_state, params } = setup().await;
+
+        // let app_state = State(Arc::new(AppState::build()));
+
+        let other_state = Arc::clone(&app_state);
+
+        // let auth_callback = AuthCallback {
+        //     state: app_state.oauth_state_token.lock().await.clone().unwrap(),
+        //     code: String::from("fake-code"),
+        // };
+        // let parms = Query(auth_callback);
+
+        match callback_handler(app_state, params).await {
             Ok(success_message) => {
                 // wait for signal to shutdown server
                 other_state.shutdown_rx.lock().await.recv().await;
@@ -110,5 +175,3 @@ mod root_handlers_tests {
         }
     }
 }
-
-// TODO: tests

@@ -43,13 +43,9 @@ struct AppState {
 }
 
 impl AppState {
-    pub fn build() -> Self {
+    pub fn build(token_service: SpotifyTokenService) -> Self {
         let pixie: Pkce = Pkce::build();
         let (shutdown_tx, shutdown_rx) = mpsc::channel(1);
-
-        // Service for token exchange:
-        let client = SpotifyTokenClient{}; 
-        let token_service = SpotifyTokenService::new(Arc::new(client));
 
         AppState {
             pixie,
@@ -85,7 +81,9 @@ async fn run_auth<T: ClientAuthorizer + Send + Sync + 'static>(
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let app_state = Arc::new(AppState::build());
+    let token_service = SpotifyTokenService::new(Arc::new(SpotifyTokenClient{}));
+
+    let app_state = Arc::new(AppState::build(token_service));
 
     let listener = tokio::net::TcpListener::bind("127.0.0.1:8080")
         .await
