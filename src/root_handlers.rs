@@ -7,10 +7,7 @@ use serde::Deserialize;
 use serde_json::json;
 use std::sync::Arc;
 
-use crate::{
-    AppState,
-    services::{oauth_service::{ SpotifyClientAuthorizer, SystemBrowser, BrowserAuthService }, user_service::Session},
-};
+use crate::AppState;
 
 #[derive(Deserialize)]
 pub struct AuthCallback {
@@ -42,7 +39,12 @@ pub async fn callback_handler(
     // let service = BrowserAuthService::new(client);
 
     // let token_set = app_state.token_service.client.exchange_code_for_tokens(params.code.as_str(), &app_state.pixie.verifier).await;
-    let token_set = match app_state.token_service.client.exchange_code_for_tokens(&params.code, &app_state.pixie.verifier).await {
+    let token_set = match app_state
+        .token_service
+        .client
+        .exchange_code_for_tokens(&params.code, &app_state.pixie.verifier)
+        .await
+    {
         Ok(tokens) => tokens,
         Err(e) => {
             eprintln!("token exchange failed: {}", e);
@@ -66,7 +68,10 @@ pub async fn callback_handler(
 #[cfg(test)]
 mod root_handlers_tests {
     use super::*;
-    use crate::services::oauth_service::{SpotifyTokenService, TokenExchanger};
+    use crate::services::{
+        oauth_service::{SpotifyTokenService, TokenExchanger},
+        user_service::Session,
+    };
     use async_trait::async_trait;
     use std::sync::Mutex;
 
@@ -92,18 +97,18 @@ mod root_handlers_tests {
             code: &str,
             verifier: &str,
         ) -> Result<Session, reqwest::Error> {
-            self.exchange_calls.lock().unwrap().push(ExchangeCall{
+            self.exchange_calls.lock().unwrap().push(ExchangeCall {
                 code: String::from(code),
                 verifier: String::from(verifier),
             });
 
             Ok(Session {
                 access_token: String::from("fake_access_token"),
-                token_type: String::from("fake_token_type"), 
-                scope: String::from("fake_scope"), 
+                token_type: String::from("fake_token_type"),
+                scope: String::from("fake_scope"),
                 expires_in: 9999,
-                refresh_token: String::from("fake_refresh_token"), 
-            })            
+                refresh_token: String::from("fake_refresh_token"),
+            })
         }
     }
 
@@ -122,15 +127,15 @@ mod root_handlers_tests {
             code: String::from("fake-code"),
         });
 
-        TestSetup {
-            app_state,
-            params,
-        }
+        TestSetup { app_state, params }
     }
 
     #[tokio::test]
     async fn should_return_bad_request_if_state_doesnt_match() {
-        let TestSetup { app_state, params: _params } = setup().await;
+        let TestSetup {
+            app_state,
+            params: _params,
+        } = setup().await;
 
         let parms = Query(AuthCallback {
             state: String::from("fake-state"),
@@ -142,7 +147,7 @@ mod root_handlers_tests {
             Err(err) => {
                 let (status_code, _json_result) = err;
                 assert_eq!(status_code, StatusCode::BAD_REQUEST);
-            },
+            }
         }
     }
 
@@ -158,10 +163,18 @@ mod root_handlers_tests {
                 other_state.shutdown_rx.lock().await.recv().await;
 
                 assert_eq!(success_message, String::from("Successfully logged in"));
-            },
+
+                // TODO: left off here: asserting the call, but think it's wrong
+                let call = app_state.token_service.client.exchange_calls.lock().unwrap()[0];
+
+                assert_eq!(call, ExchangeCall {
+                    code: String::from(&params.code),
+                    verifier: String::from(&app_state.pixie.verifier),
+                })
+            }
             Err(_) => {
                 panic!("callback_handler should have succeeded");
-            },
+            }
         }
     }
 }

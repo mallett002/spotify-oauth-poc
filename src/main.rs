@@ -6,7 +6,8 @@ use tokio::{
 
 use crate::services::{
     oauth_service::{
-        BrowserAuthService, ClientAuthorizer, SpotifyClientAuthorizer, SpotifyTokenService, SystemBrowser, TokenExchanger, build_state_token, SpotifyTokenClient
+        BrowserAuthService, ClientAuthorizer, SpotifyClientAuthorizer, SpotifyTokenClient,
+        SpotifyTokenService, SystemBrowser, build_state_token,
     },
     pkce_service::Pkce,
     user_service::{Session, log_in},
@@ -81,7 +82,7 @@ async fn run_auth<T: ClientAuthorizer + Send + Sync + 'static>(
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let token_service = SpotifyTokenService::new(Arc::new(SpotifyTokenClient{}));
+    let token_service = SpotifyTokenService::new(Arc::new(SpotifyTokenClient {}));
 
     let app_state = Arc::new(AppState::build(token_service));
 
@@ -100,11 +101,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 #[cfg(test)]
 mod main_tests {
     use super::*;
-    use services::oauth_service::ClientAuthorizer;
+    use async_trait::async_trait;
+    use services::oauth_service::{ClientAuthorizer, TokenExchanger};
     use std::io::Error;
     use std::sync::Mutex;
     use tokio::sync::oneshot;
-    use async_trait::async_trait;
 
     struct FakeSpotifyAuthorizer {
         call_count: Arc<Mutex<u8>>,
@@ -112,7 +113,7 @@ mod main_tests {
     }
 
     impl ClientAuthorizer for FakeSpotifyAuthorizer {
-        fn authorize_user(&self, state: &str, _code_challenge: &str) -> Result<(), Error> {
+        fn authorize_user(&self, _state: &str, _code_challenge: &str) -> Result<(), Error> {
             *self.call_count.lock().unwrap() += 1;
 
             // notifiy that authorize user completed
@@ -139,11 +140,11 @@ mod main_tests {
         ) -> Result<Session, reqwest::Error> {
             Ok(Session {
                 access_token: String::from("fake_access_token"),
-                token_type: String::from("fake_token_type"), 
-                scope: String::from("fake_scope"), 
+                token_type: String::from("fake_token_type"),
+                scope: String::from("fake_scope"),
                 expires_in: 9999,
-                refresh_token: String::from("fake_refresh_token"), 
-            })            
+                refresh_token: String::from("fake_refresh_token"),
+            })
         }
     }
 
